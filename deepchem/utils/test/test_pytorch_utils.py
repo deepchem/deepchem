@@ -141,6 +141,42 @@ def test_unsorted_segment_max():
         atol=1e-04)
 
 
+def _accelerator_device():
+    """Return a CUDA or MPS device if one is available, else None."""
+    if torch.cuda.is_available():
+        return torch.device('cuda')
+    if hasattr(torch.backends, 'mps') and torch.backends.mps.is_available():
+        return torch.device('mps')
+    return None
+
+
+@pytest.mark.torch
+def test_unsorted_segment_sum_int32_segment_ids():
+    """unsorted_segment_sum should accept int32 segment ids."""
+    data = torch.Tensor([[1, 2, 3, 4], [5, 6, 7, 8], [4, 3, 2, 1]])
+    ids64 = torch.tensor([0, 1, 0], dtype=torch.int64)
+    ids32 = ids64.to(torch.int32)
+    expected = dc.utils.pytorch_utils.unsorted_segment_sum(data, ids64, 2)
+    result = dc.utils.pytorch_utils.unsorted_segment_sum(data, ids32, 2)
+    assert torch.equal(result, expected)
+
+
+@pytest.mark.torch
+def test_unsorted_segment_ops_preserve_device():
+    """Segment ops should return results on the input's device."""
+    device = _accelerator_device()
+    if device is None:
+        pytest.skip("requires a CUDA or MPS device")
+    data = torch.Tensor([[1, 2, 3, 4], [5, 6, 7, 8], [4, 3, 2, 1]])
+    segment_ids = torch.tensor([0, 1, 0], dtype=torch.int64)
+    for op in (dc.utils.pytorch_utils.unsorted_segment_sum,
+               dc.utils.pytorch_utils.unsorted_segment_max):
+        expected = op(data, segment_ids, 2)
+        result = op(data.to(device), segment_ids.to(device), 2)
+        assert result.device.type == device.type
+        assert torch.allclose(result.cpu(), expected)
+
+
 @pytest.mark.torch
 def test_estimate_ovlp_rcut():
     from deepchem.utils import estimate_ovlp_rcut
