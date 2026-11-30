@@ -61,6 +61,8 @@ def unsorted_segment_sum(data: torch.Tensor, segment_ids: torch.Tensor,
         raise AssertionError(
             "segment_ids should be the same size as dimension 0 of input.")
 
+    # scatter_add requires int64 indices, so accept int32 segment ids too.
+    segment_ids = segment_ids.to(torch.int64)
     s = int(np.prod(data.shape[1:]))
     segment_ids = segment_ids.repeat_interleave(s).view(segment_ids.shape[0],
                                                         *data.shape[1:])

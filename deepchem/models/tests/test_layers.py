@@ -1553,6 +1553,50 @@ def test_torch_graph_pool():
     assert result.shape[0] == n_atoms
 
 
+def _graph_pool_args(dtype=None, device=None):
+    """Build GraphPool inputs for ['CCC', 'C'], which leave most degrees empty."""
+    if dtype is None:
+        dtype = torch.float32
+    from rdkit import Chem
+    mols = [Chem.MolFromSmiles(s) for s in ['CCC', 'C']]
+    mols = dc.feat.graph_features.ConvMolFeaturizer().featurize(mols)
+    multi_mol = dc.feat.mol_graphs.ConvMol.agglomerate_mols(mols)
+    atom_features = torch.from_numpy(multi_mol.get_atom_features()).to(dtype)
+    degree_slice = torch.from_numpy(multi_mol.deg_slice)
+    membership = torch.from_numpy(multi_mol.membership)
+    deg_adjs = [
+        torch.from_numpy(i) for i in multi_mol.get_deg_adjacency_lists()[1:]
+    ]
+    args = [atom_features, degree_slice, membership] + deg_adjs
+    if device is not None:
+        args = [a.to(device) for a in args]
+    return args
+
+
+@pytest.mark.torch
+def test_torch_graph_pool_preserves_dtype():
+    """GraphPool's placeholder for empty degrees should match the input dtype."""
+    expected = torch_layers.GraphPool()(_graph_pool_args(torch.float32))
+    result = torch_layers.GraphPool()(_graph_pool_args(torch.float64))
+    assert result.dtype == torch.float64
+    assert torch.allclose(result.float(), expected)
+
+
+@pytest.mark.torch
+def test_torch_graph_pool_preserves_device():
+    """GraphPool should run on, and return results on, the input's device."""
+    if torch.cuda.is_available():
+        device = torch.device('cuda')
+    elif hasattr(torch.backends, 'mps') and torch.backends.mps.is_available():
+        device = torch.device('mps')
+    else:
+        pytest.skip("requires a CUDA or MPS device")
+    expected = torch_layers.GraphPool()(_graph_pool_args())
+    result = torch_layers.GraphPool()(_graph_pool_args(device=device))
+    assert result.device.type == device.type
+    assert torch.allclose(result.cpu(), expected)
+
+
 @pytest.mark.torch
 def test_torch_graph_gather():
     import deepchem as dc
