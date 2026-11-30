@@ -3,7 +3,9 @@ This file contains utilities for molecular docking.
 """
 from typing import List, Optional, Tuple
 
+import io
 import os
+import re
 import numpy as np
 from deepchem.utils.typing import RDKitMol
 from deepchem.utils.pdbqt_utils import pdbqt_to_pdb
@@ -264,7 +266,7 @@ def prepare_inputs(protein: str,
         from rdkit import Chem
         from rdkit.Chem import AllChem
         from pdbfixer import PDBFixer
-        from openmm.app import PDBFile
+        from openmm.app import Modeller, PDBFile
     except ModuleNotFoundError:
         raise ImportError(
             "This function requires RDKit and OpenMM to be installed.")
@@ -272,6 +274,10 @@ def prepare_inputs(protein: str,
     if protein.endswith('.pdb'):
         fixer = PDBFixer(protein)
     else:
+        if not re.fullmatch(r'[A-Za-z0-9]{4}', protein):
+            raise ValueError(
+                f"Invalid PDB ID '{protein}': expected a 4-character "
+                "alphanumeric PDB ID or a '.pdb' file path.")
         fixer = PDBFixer(url='https://files.rcsb.org/download/%s.pdb' %
                          (protein))
 
@@ -285,16 +291,19 @@ def prepare_inputs(protein: str,
         fixer.findMissingResidues()
         fixer.findNonstandardResidues()
         fixer.replaceNonstandardResidues()
-    if remove_heterogens and not remove_water:
-        fixer.removeHeterogens(True)
-    if remove_heterogens and remove_water:
-        fixer.removeHeterogens(False)
+    if remove_heterogens:
+        fixer.removeHeterogens(not remove_water)
+    elif remove_water:
+        modeller = Modeller(fixer.topology, fixer.positions)
+        modeller.deleteWater()
+        fixer.topology = modeller.topology
+        fixer.positions = modeller.positions
     if add_hydrogens:
         fixer.addMissingHydrogens(pH)
 
-    PDBFile.writeFile(fixer.topology, fixer.positions, open('tmp.pdb', 'w'))
-    p = Chem.MolFromPDBFile('tmp.pdb', sanitize=True)
-    os.remove('tmp.pdb')
+    pdb_buffer = io.StringIO()
+    PDBFile.writeFile(fixer.topology, fixer.positions, pdb_buffer)
+    p = Chem.MolFromPDBBlock(pdb_buffer.getvalue(), sanitize=True)
 
     # Optimize ligand
     if optimize_ligand:
@@ -303,7 +312,10 @@ def prepare_inputs(protein: str,
         AllChem.MMFFOptimizeMolecule(m)
 
     if pdb_name:
-        Chem.rdmolfiles.MolToPDBFile(p, '%s.pdb' % (pdb_name))
-        Chem.rdmolfiles.MolToPDBFile(m, 'ligand_%s.pdb' % (pdb_name))
+        pdb_dir = os.path.dirname(pdb_name)
+        pdb_base = os.path.basename(pdb_name)
+        Chem.rdmolfiles.MolToPDBFile(p, f'{pdb_name}.pdb')
+        Chem.rdmolfiles.MolToPDBFile(
+            m, os.path.join(pdb_dir, f'ligand_{pdb_base}.pdb'))
 
     return (p, m)
