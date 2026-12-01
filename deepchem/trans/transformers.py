@@ -1203,11 +1203,11 @@ class CDFTransformer(Transformer):
             Transformed array of ids
         """
         w_t = w
+        X_t = X
+        y_t = y
         if self.transform_X:
             X_t = get_cdf_values(X, self.bins)
-            y_t = y
-        elif self.transform_y:
-            X_t = X
+        if self.transform_y:
             y_t = get_cdf_values(y, self.bins)
         return X_t, y_t, w_t, ids
 
@@ -1246,17 +1246,17 @@ def get_cdf_values(array: np.ndarray, bins: int) -> np.ndarray:
     Returns
     -------
     array_t: np.ndarray
-        Array with sorted histogram values
+        Array of CDF values with the same shape as `array`
     """
     # Handle 1D case
-    if len(array.shape) == 1:
+    is_1d = len(array.shape) == 1
+    if is_1d:
         array = np.reshape(array, (len(array), 1))
     n_rows = array.shape[0]
     n_cols = array.shape[1]
     array_t = np.zeros((n_rows, n_cols))
     parts = n_rows / bins
     hist_values = np.zeros(n_rows)
-    sorted_hist_values = np.zeros(n_rows)
     for row in range(n_rows):
         if np.remainder(bins, 2) == 1:
             hist_values[row] = np.floor(np.divide(row, parts)) / (bins - 1)
@@ -1264,9 +1264,11 @@ def get_cdf_values(array: np.ndarray, bins: int) -> np.ndarray:
             hist_values[row] = np.floor(np.divide(row, parts)) / bins
     for col in range(n_cols):
         order = np.argsort(array[:, col], axis=0)
-        sorted_hist_values = hist_values[order]
-        array_t[:, col] = sorted_hist_values
+        # The i-th smallest value gets hist_values[i], so scatter by `order`
+        array_t[order, col] = hist_values
 
+    if is_1d:
+        return array_t[:, 0]
     return array_t
 
 
