@@ -85,11 +85,15 @@ class SklearnModel(Model):
 
         if self.use_weights and self.model is not None:
             # model is None when reloading a model
-            if 'sample_weight' not in inspect.getfullargspec(
-                    self.model.fit).args:
-                self.use_weights = False
-                logger.info("The model does not support training with weights."
-                            "Hence, not using weight of datapoint for training")
+            self.use_weights = (
+                'sample_weight' in inspect.signature(self.model.fit).parameters
+            )
+
+            if not self.use_weights:
+                logger.info(
+                    "The model does not support training with weights."
+                    "Hence, not using weights of datapoints for training."
+                )
 
     def fit(self, dataset: Dataset) -> None:
         """Fits scikit-learn model to data.
@@ -100,11 +104,18 @@ class SklearnModel(Model):
             The `Dataset` to train this model on.
         """
         X = dataset.X
-        y = np.squeeze(dataset.y)
-        w = np.squeeze(dataset.w)
+
+        y = np.asarray(dataset.y)
+        w = np.asarray(dataset.w)
+
+        if y.ndim == 2 and y.shape[1] == 1:
+            y = np.squeeze(y,axis=1)
+        if w.ndim == 2 and w.shape[1] == 1:
+            w = np.squeeze(w,axis=1)
+
         # Some scikit-learn models don't use weights.
         if self.use_weights:
-            self.model.fit(X, y, w)
+            self.model.fit(X, y, sample_weight=w)
             return
         self.model.fit(X, y)
 
