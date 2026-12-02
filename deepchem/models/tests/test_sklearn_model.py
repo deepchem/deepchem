@@ -179,3 +179,70 @@ def test_sklearn_multitask_classification():
     # Eval model on test
     scores = model.evaluate(test_dataset, [classification_metric])
     assert scores[classification_metric.name] > .5
+
+#
+
+class DummyEstimator:
+
+    def fit(self, X, y, eval_set=None, *, sample_weight=None):
+        self.X = X
+        self.y = y
+        self.eval_set = eval_set
+        self.sample_weight = sample_weight
+
+class PositionalWeightEstimator:
+
+    def fit(self, X, y, eval_set=None, sample_weight=None):
+        self.eval_set = eval_set
+        self.sample_weight = sample_weight
+
+def test_sklearn_keyword_only_sample_weight():
+    estimator = DummyEstimator()
+    model = dc.models.SklearnModel(estimator)
+
+    assert model.use_weights is True
+
+def test_sklearn_sample_weight_keyword_passing():
+    estimator = PositionalWeightEstimator()
+    model = dc.models.SklearnModel(estimator)
+
+    X = np.array([[1.0, 2.0], [3.0, 4.0]])
+    y = np.array([10.0, 20.0])
+    w = np.array([1.0, 2.0])
+
+    dataset = dc.data.NumpyDataset(X, y, w=w)
+
+    model.fit(dataset)
+
+    assert estimator.eval_set is None
+    np.testing.assert_array_equal(estimator.sample_weight, w)
+
+def test_sklearn_single_sample_dataset():
+    estimator = DummyEstimator()
+    model = dc.models.SklearnModel(estimator)
+
+    X = np.array([[1.0, 2.0]])
+    y = np.array([[10.0]])
+    w = np.array([[1.0]])
+
+    dataset = dc.data.NumpyDataset(X, y, w=w)
+
+    model.fit(dataset)
+
+    assert estimator.y.shape == (1,)
+    assert estimator.sample_weight.shape == (1,)
+
+def test_sklearn_multiple_sample_shapes():
+    estimator = DummyEstimator()
+    model = dc.models.SklearnModel(estimator)
+
+    X = np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
+    y = np.array([[10.0], [20.0], [30.0]])
+    w = np.array([[1.0], [2.0], [3.0]])
+
+    dataset = dc.data.NumpyDataset(X, y, w=w)
+
+    model.fit(dataset)
+
+    assert estimator.y.shape == (3,)
+    assert estimator.sample_weight.shape == (3,)
