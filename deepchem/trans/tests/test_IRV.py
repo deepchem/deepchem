@@ -25,3 +25,13 @@ def test_IRV_transformer():
     assert np.allclose(test_dataset_trans.X[0, :10], sims[:10])
     assert np.allclose(test_dataset_trans.X[0, 10:20], [0] * 10)
     assert not np.isclose(dataset_trans.X[0, 0], 1.)
+
+
+def test_IRV_matrix_mul_casts_inputs_to_float64():
+    X1 = np.array([[1, 0], [0, 1]], dtype=np.int32)
+    X2 = np.array([[2, 3], [4, 5]], dtype=np.int64)
+
+    result = dc.trans.IRVTransformer.matrix_mul(X1, X2)
+
+    assert result.dtype == np.float64
+    assert np.array_equal(result, np.array([[2., 3.], [4., 5.]]))
