@@ -1450,7 +1450,7 @@ class DMPNNEncoderLayer(nn.Module):
         Parameters
         ----------
         use_default_fdim: bool
-            If ``True``, ``self.atom_fdim`` and ``self.bond_fdim`` are initialized using values from the GraphConvConstants class. If ``False``, ``self.atom_fdim`` and ``self.bond_fdim`` are initialized from the values provided.
+            If ``True``, ``self.atom_fdim`` and ``self.bond_fdim`` are initialized using values from the _GraphConvConstants class. If ``False``, ``self.atom_fdim`` and ``self.bond_fdim`` are initialized from the values provided.
         atom_fdim: int
             Dimension of atom feature vector.
         bond_fdim: int
@@ -1476,9 +1476,9 @@ class DMPNNEncoderLayer(nn.Module):
         super(DMPNNEncoderLayer, self).__init__()
 
         if use_default_fdim:
-            from deepchem.feat.molecule_featurizers.dmpnn_featurizer import GraphConvConstants
-            self.atom_fdim: int = GraphConvConstants.ATOM_FDIM
-            self.concat_fdim: int = GraphConvConstants.ATOM_FDIM + GraphConvConstants.BOND_FDIM
+            from deepchem.feat.molecule_featurizers.dmpnn_featurizer import _GraphConvConstants
+            self.atom_fdim: int = _GraphConvConstants.ATOM_FDIM
+            self.concat_fdim: int = _GraphConvConstants.ATOM_FDIM + _GraphConvConstants.BOND_FDIM
         else:
             self.atom_fdim = atom_fdim
             self.concat_fdim = atom_fdim + bond_fdim

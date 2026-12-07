@@ -2,7 +2,7 @@
 Test for DMPNN Featurizer class.
 """
 
-from deepchem.feat.molecule_featurizers.dmpnn_featurizer import DMPNNFeaturizer, GraphConvConstants
+from deepchem.feat.molecule_featurizers.dmpnn_featurizer import DMPNNFeaturizer, _GraphConvConstants
 import numpy as np
 import pytest
 
@@ -66,22 +66,22 @@ def test_featurizer_ring(test_parameters):
 
     if is_adding_hs:
         assert graph_feat[0].num_nodes == 11
-        assert graph_feat[0].num_node_features == GraphConvConstants.ATOM_FDIM
+        assert graph_feat[0].num_node_features == _GraphConvConstants.ATOM_FDIM
         assert graph_feat[0].node_features.shape == (
-            11, GraphConvConstants.ATOM_FDIM)
+            11, _GraphConvConstants.ATOM_FDIM)
         assert graph_feat[0].num_edges == 22
-        assert graph_feat[0].num_edge_features == GraphConvConstants.BOND_FDIM
+        assert graph_feat[0].num_edge_features == _GraphConvConstants.BOND_FDIM
         assert graph_feat[0].edge_features.shape == (
-            22, GraphConvConstants.BOND_FDIM)
+            22, _GraphConvConstants.BOND_FDIM)
     else:
         assert graph_feat[0].num_nodes == 6
-        assert graph_feat[0].num_node_features == GraphConvConstants.ATOM_FDIM
+        assert graph_feat[0].num_node_features == _GraphConvConstants.ATOM_FDIM
         assert graph_feat[0].node_features.shape == (
-            6, GraphConvConstants.ATOM_FDIM)
+            6, _GraphConvConstants.ATOM_FDIM)
         assert graph_feat[0].num_edges == 12
-        assert graph_feat[0].num_edge_features == GraphConvConstants.BOND_FDIM
+        assert graph_feat[0].num_edge_features == _GraphConvConstants.BOND_FDIM
         assert graph_feat[0].edge_features.shape == (
-            12, GraphConvConstants.BOND_FDIM)
+            12, _GraphConvConstants.BOND_FDIM)
 
     if features_generators:
         assert len(graph_feat[0].global_features
@@ -121,23 +121,23 @@ def test_featurizer_general_case(test_parameters):
 
     if is_adding_hs:
         assert graph_feat[1].num_nodes == 10
-        assert graph_feat[1].num_node_features == GraphConvConstants.ATOM_FDIM
+        assert graph_feat[1].num_node_features == _GraphConvConstants.ATOM_FDIM
         assert graph_feat[1].node_features.shape == (
-            10, GraphConvConstants.ATOM_FDIM)
+            10, _GraphConvConstants.ATOM_FDIM)
         assert graph_feat[1].num_edges == 18
-        assert graph_feat[1].num_edge_features == GraphConvConstants.BOND_FDIM
+        assert graph_feat[1].num_edge_features == _GraphConvConstants.BOND_FDIM
         assert graph_feat[1].edge_features.shape == (
-            18, GraphConvConstants.BOND_FDIM)
+            18, _GraphConvConstants.BOND_FDIM)
 
     else:
         assert graph_feat[1].num_nodes == 4
-        assert graph_feat[1].num_node_features == GraphConvConstants.ATOM_FDIM
+        assert graph_feat[1].num_node_features == _GraphConvConstants.ATOM_FDIM
         assert graph_feat[1].node_features.shape == (
-            4, GraphConvConstants.ATOM_FDIM)
+            4, _GraphConvConstants.ATOM_FDIM)
         assert graph_feat[1].num_edges == 6
-        assert graph_feat[1].num_edge_features == GraphConvConstants.BOND_FDIM
+        assert graph_feat[1].num_edge_features == _GraphConvConstants.BOND_FDIM
         assert graph_feat[1].edge_features.shape == (
-            6, GraphConvConstants.BOND_FDIM)
+            6, _GraphConvConstants.BOND_FDIM)
 
     if features_generators:
         assert len(graph_feat[1].global_features
@@ -177,22 +177,22 @@ def test_featurizer_single_atom(test_parameters):
 
     if is_adding_hs:
         assert graph_feat[2].num_nodes == 5
-        assert graph_feat[2].num_node_features == GraphConvConstants.ATOM_FDIM
+        assert graph_feat[2].num_node_features == _GraphConvConstants.ATOM_FDIM
         assert graph_feat[2].node_features.shape == (
-            5, GraphConvConstants.ATOM_FDIM)
+            5, _GraphConvConstants.ATOM_FDIM)
         assert graph_feat[2].num_edges == 8
-        assert graph_feat[2].num_edge_features == GraphConvConstants.BOND_FDIM
+        assert graph_feat[2].num_edge_features == _GraphConvConstants.BOND_FDIM
         assert graph_feat[2].edge_features.shape == (
-            8, GraphConvConstants.BOND_FDIM)
+            8, _GraphConvConstants.BOND_FDIM)
     else:
         assert graph_feat[2].num_nodes == 1
-        assert graph_feat[2].num_node_features == GraphConvConstants.ATOM_FDIM
+        assert graph_feat[2].num_node_features == _GraphConvConstants.ATOM_FDIM
         assert graph_feat[2].node_features.shape == (
-            1, GraphConvConstants.ATOM_FDIM)
+            1, _GraphConvConstants.ATOM_FDIM)
         assert graph_feat[2].num_edges == 0
-        assert graph_feat[2].num_edge_features == GraphConvConstants.BOND_FDIM
+        assert graph_feat[2].num_edge_features == _GraphConvConstants.BOND_FDIM
         assert graph_feat[2].edge_features.shape == (
-            0, GraphConvConstants.BOND_FDIM)
+            0, _GraphConvConstants.BOND_FDIM)
 
     if features_generators:
         assert len(graph_feat[2].global_features
@@ -213,3 +213,10 @@ def test_featurizer_single_atom(test_parameters):
             # the atom order for 'C' is same in case of canonical and original ordering
             assert (
                 graph_feat[2].edge_index == edge_index_orignal_order[2]).all()
+
+
+def test_dmpnn_graph_conv_constants_private():
+    """Verify GraphConvConstants is private in dmpnn_featurizer."""
+    from deepchem.feat.molecule_featurizers import dmpnn_featurizer
+    assert not hasattr(dmpnn_featurizer, 'GraphConvConstants')
+    assert hasattr(dmpnn_featurizer, '_GraphConvConstants')

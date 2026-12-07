@@ -2,7 +2,7 @@
 Test for atom feature vector generator and its helper functions
 """
 
-from deepchem.feat.molecule_featurizers.dmpnn_featurizer import get_atomic_num_one_hot, get_atom_chiral_tag_one_hot, get_atom_mass, atom_features, GraphConvConstants
+from deepchem.feat.molecule_featurizers.dmpnn_featurizer import get_atomic_num_one_hot, get_atom_chiral_tag_one_hot, get_atom_mass, atom_features, _GraphConvConstants
 from rdkit import Chem
 import pytest
 import numpy as np
@@ -55,14 +55,14 @@ def test_helper_functions():
     m = Chem.MolFromSmiles(smiles)
     atom = m.GetAtoms()[0]
     f_atomic = get_atomic_num_one_hot(
-        atom, GraphConvConstants.ATOM_FEATURES['atomic_num'])
+        atom, _GraphConvConstants.ATOM_FEATURES['atomic_num'])
     req_f = list(np.zeros((101,), dtype=float))
     req_f[5] = 1.0
     assert len(f_atomic) == len(req_f)
     assert f_atomic == req_f
 
     f_chiral_tag = get_atom_chiral_tag_one_hot(
-        atom, GraphConvConstants.ATOM_FEATURES['chiral_tag'])
+        atom, _GraphConvConstants.ATOM_FEATURES['chiral_tag'])
     ref_f = [1.0, 0.0, 0.0, 0.0, 0.0]
     assert len(f_chiral_tag) == len(ref_f)
     assert f_chiral_tag == ref_f

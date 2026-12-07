@@ -21,7 +21,7 @@ from deepchem.feat.graph_features import bond_features as b_Feats
 logger = logging.getLogger(__name__)
 
 
-class GraphConvConstants(object):
+class _GraphConvConstants(object):
     """
     A class for holding featurization parameters.
     """
@@ -169,30 +169,30 @@ def atom_features(
 
     if atom is None:
         features: Sequence[Union[bool, int,
-                                 float]] = [0] * GraphConvConstants.ATOM_FDIM
+                                 float]] = [0] * _GraphConvConstants.ATOM_FDIM
 
     elif only_atom_num:
         features = []
         features += get_atomic_num_one_hot(
-            atom, GraphConvConstants.ATOM_FEATURES['atomic_num'])
-        features += [0] * (
-            GraphConvConstants.ATOM_FDIM - GraphConvConstants.MAX_ATOMIC_NUM - 1
-        )  # set other features to zero
+            atom, _GraphConvConstants.ATOM_FEATURES['atomic_num'])
+        features += [0] * (_GraphConvConstants.ATOM_FDIM -
+                           _GraphConvConstants.MAX_ATOMIC_NUM - 1
+                          )  # set other features to zero
 
     else:
         features = []
         features += get_atomic_num_one_hot(
-            atom, GraphConvConstants.ATOM_FEATURES['atomic_num'])
+            atom, _GraphConvConstants.ATOM_FEATURES['atomic_num'])
         features += get_atom_total_degree_one_hot(
-            atom, GraphConvConstants.ATOM_FEATURES['degree'])
+            atom, _GraphConvConstants.ATOM_FEATURES['degree'])
         features += get_atom_formal_charge_one_hot(
-            atom, GraphConvConstants.ATOM_FEATURES['formal_charge'])
+            atom, _GraphConvConstants.ATOM_FEATURES['formal_charge'])
         features += get_atom_chiral_tag_one_hot(
-            atom, GraphConvConstants.ATOM_FEATURES['chiral_tag'])
+            atom, _GraphConvConstants.ATOM_FEATURES['chiral_tag'])
         features += get_atom_total_num_Hs_one_hot(
-            atom, GraphConvConstants.ATOM_FEATURES['num_Hs'])
+            atom, _GraphConvConstants.ATOM_FEATURES['num_Hs'])
         features += get_atom_hybridization_one_hot(
-            atom, GraphConvConstants.ATOM_FEATURES_HYBRIDIZATION, True)
+            atom, _GraphConvConstants.ATOM_FEATURES_HYBRIDIZATION, True)
         features += get_atom_is_in_aromatic_one_hot(atom)
         features = [int(feature) for feature in features]
         features += get_atom_mass(atom)
@@ -230,7 +230,7 @@ def bond_features(bond: RDKitBond) -> Sequence[Union[bool, int, float]]:
     """
     if bond is None:
         b_features: Sequence[Union[
-            bool, int, float]] = [1] + [0] * (GraphConvConstants.BOND_FDIM - 1)
+            bool, int, float]] = [1] + [0] * (_GraphConvConstants.BOND_FDIM - 1)
 
     else:
         b_features = [0] + b_Feats(bond, use_extended_chirality=True)
@@ -322,7 +322,7 @@ def generate_global_features(mol: RDKitMol,
 
     """
     global_features: List[np.ndarray] = []
-    available_generators = GraphConvConstants.FEATURE_GENERATORS
+    available_generators = _GraphConvConstants.FEATURE_GENERATORS
 
     for generator in features_generators:
         if generator in available_generators:
@@ -477,7 +477,7 @@ class DMPNNFeaturizer(MolecularFeaturizer):
         """
         bonds: Chem.rdchem._ROBondSeq = datapoint.GetBonds()
 
-        bond_fdim: int = GraphConvConstants.BOND_FDIM
+        bond_fdim: int = _GraphConvConstants.BOND_FDIM
         number_of_bonds: int = len(
             bonds) * 2  # Note the value is doubled to account for reverse bonds
         f_bonds: np.ndarray = np.empty((number_of_bonds, bond_fdim))
