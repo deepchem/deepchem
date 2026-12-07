@@ -231,7 +231,15 @@ class MolGraphConvFeaturizer(MolecularFeaturizer):
             features = []
             for bond in datapoint.GetBonds():
                 features += 2 * [_construct_bond_feature(bond)]
-            bond_features = np.asarray(features, dtype=float)
+            if features:
+                bond_features = np.asarray(features, dtype=float)
+            else:
+                # no bonds (e.g. salts): keep a 2D (0, n_bond_features) array
+                from rdkit import Chem
+                n_feats = len(
+                    _construct_bond_feature(
+                        Chem.MolFromSmiles('CC').GetBondWithIdx(0)))
+                bond_features = np.zeros((0, n_feats), dtype=float)
 
         # load_sdf_files returns pos as strings but user can also specify
         # numpy arrays for atom coordinates
