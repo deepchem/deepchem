@@ -133,6 +133,7 @@ After working through the tutorials, you can also go through other [examples](ht
 ### Supported Integrations
 
 - [Weights & Biases](https://docs.wandb.ai/guides/integrations/other/deepchem): Track your DeepChem model's training and evaluation metrics.
+- [ChEMBL Pharma Molecules MCP](https://mcpstamp.com/free-servers/chembl-pharma-molecules-mcp/) ([source](https://github.com/theluckystrike/chembl-pharma-molecules-mcp)) - Query ChEMBL bioactive molecules, targets, and SMILES structures from MCP-compatible AI assistants with zero API keys.
 
 ### Discord
 
