@@ -314,7 +314,7 @@ class DMPNN(nn.Module):
         global_features_size: int, default 0
             Size of the global features vector, based on the global featurizers used during featurization.
         use_default_fdim: bool
-            If `True`, self.atom_fdim and self.bond_fdim are initialized using values from the GraphConvConstants class.
+            If `True`, self.atom_fdim and self.bond_fdim are initialized using values from the _GraphConvConstants class.
             If `False`, self.atom_fdim and self.bond_fdim are initialized from the values provided.
         atom_fdim: int
             Dimension of atom feature vector.
@@ -518,7 +518,7 @@ class DMPNNModel(TorchModel):
         global_features_size: int, default 0
             Size of the global features vector, based on the global featurizers used during featurization.
         use_default_fdim: bool
-            If `True`, self.atom_fdim and self.bond_fdim are initialized using values from the GraphConvConstants class.
+            If `True`, self.atom_fdim and self.bond_fdim are initialized using values from the _GraphConvConstants class.
             If `False`, self.atom_fdim and self.bond_fdim are initialized from the values provided.
         atom_fdim: int
             Dimension of atom feature vector.

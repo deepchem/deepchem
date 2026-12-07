@@ -8,7 +8,7 @@ try:
 except ModuleNotFoundError:
     pass
 
-from deepchem.feat.molecule_featurizers.dmpnn_featurizer import GraphConvConstants
+from deepchem.feat.molecule_featurizers.dmpnn_featurizer import _GraphConvConstants
 
 
 class BatchGroverGraph:
@@ -47,8 +47,8 @@ class BatchGroverGraph:
         self.smiles_batch = []
         self.n_mols = len(mol_graphs)
 
-        self.atom_fdim = GraphConvConstants.ATOM_FDIM + 18
-        self.bond_fdim = GraphConvConstants.BOND_FDIM + self.atom_fdim
+        self.atom_fdim = _GraphConvConstants.ATOM_FDIM + 18
+        self.bond_fdim = _GraphConvConstants.BOND_FDIM + self.atom_fdim
 
         self.n_atoms = 0
         self.n_bonds = 0
