@@ -112,7 +112,7 @@ def fiber2head(F: Dict[str, torch.Tensor],
 def get_basis(G,
               max_degree: int,
               compute_gradients: bool = False) -> Dict[str, torch.Tensor]:
-    """
+    r"""
     Precompute the SE(3)-equivariant weight basis, \( W_J^{lk}(x) \).
 
     This function computes the equivariant weight basis used in SE(3)-equivariant
