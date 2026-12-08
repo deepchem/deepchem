@@ -212,6 +212,16 @@ class TestSplitter(unittest.TestCase):
         assert len(valid_data) == 1
         assert len(test_data) == 1
 
+    def test_butina_split_logs_cutoff(self):
+        """
+        Test that ButinaSplitter logs its cutoff without a logging error.
+        """
+        solubility_dataset = load_butina_data()
+        butina_splitter = dc.splits.ButinaSplitter(cutoff=0.6)
+        with self.assertLogs("deepchem.splits.splitters", level="INFO") as cm:
+            butina_splitter.train_valid_test_split(solubility_dataset)
+        assert any("cutoff of 0.6" in msg for msg in cm.output)
+
     def test_k_fold_splitter(self):
         """
         Test that we can 5 fold index wise over 5 points
