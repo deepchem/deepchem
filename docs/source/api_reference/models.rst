@@ -600,6 +600,18 @@ GraphConvModel
 .. autoclass:: deepchem.models.torch_models.GraphConvModel
   :members:
 
+DAG
+--------------------
+
+.. autoclass:: deepchem.models.torch_models.DAG
+  :members:
+
+DAGModel
+--------------------
+
+.. autoclass:: deepchem.models.torch_models.DAGModel
+  :members:
+
 Smiles2Vec
 --------------------
 
