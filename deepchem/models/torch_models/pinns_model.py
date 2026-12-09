@@ -257,6 +257,10 @@ class PINNModel(TorchModel):
                 alpha = value.get('alpha', 1.0)
                 beta = value.get('beta', 1.0)
                 if points is not None and values is not None:
+                    if (key.lower() in ('neumann', 'robin')
+                            and not points.requires_grad):
+                        points = points.detach().requires_grad_(True)
+
                     pred = self.model(points)
                     if key.lower() == 'dirichlet':
                         boundary_loss += torch.mean(torch.square(pred - values))
