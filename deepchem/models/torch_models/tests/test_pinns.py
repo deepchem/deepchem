@@ -175,3 +175,40 @@ def test_pinn_heat_equation():
     residuals = heat_equation_residual(model, x_interior)
     pde_error = torch.mean(torch.abs(residuals))
     assert pde_error < 1e-2, "PDE residuals are too high"
+
+
+@pytest.mark.torch
+@pytest.mark.parametrize("condition", ["neumann", "robin"])
+def test_pinn_boundary_points_without_grad(condition):
+    from deepchem.models.torch_models import PINNModel
+
+    torch.manual_seed(42)
+
+    model = torch.nn.Sequential(
+        torch.nn.Linear(1, 8),
+        torch.nn.Tanh(),
+        torch.nn.Linear(8, 1)
+    )
+
+    points = torch.tensor([[1.0]])
+
+    pinn = PINNModel(
+        model=model,
+        boundary_data={
+            condition: {
+                "points": points,
+                "values": torch.tensor([[1.0]])
+            }
+        },
+        device=torch.device("cpu")
+    )
+
+    dataset = dc.data.NumpyDataset(
+        X=np.array([[0.0], [1.0]], dtype=np.float32),
+        y=np.array([[0.0], [1.0]], dtype=np.float32)
+    )
+
+    loss = pinn.fit(dataset, nb_epoch=2)
+
+    assert np.isfinite(loss)
+    assert not points.requires_grad
