@@ -92,3 +92,26 @@ class TestPretrainedTorch(unittest.TestCase):
         predictions = np.squeeze(dest_model.predict_on_batch(self.dataset.X))
         np.testing.assert_array_almost_equal(self.dataset.y,
                                              np.round(predictions))
+
+    @pytest.mark.torch
+    def test_load_from_pretrained_with_state_dict_names(self):
+        """
+        Test that assignment_map can use state_dict names instead of
+        parameter objects.
+        """
+        source_model = MLP(feature_dim=self.feature_dim,
+                           hidden_layer_size=self.hidden_layer_size)
+        source_model.fit(self.dataset, nb_epoch=100)
+        dest_model = MLP(feature_dim=self.feature_dim,
+                         hidden_layer_size=self.hidden_layer_size)
+        dest_model._ensure_built()
+
+        names = [name for name, _ in source_model.model.named_parameters()]
+        assignment_map = {name: name for name in names}
+        dest_model.load_from_pretrained(source_model=source_model,
+                                        assignment_map=assignment_map)
+
+        source_params = dict(source_model.model.named_parameters())
+        dest_params = dict(dest_model.model.named_parameters())
+        for name in names:
+            assert torch.equal(source_params[name].data, dest_params[name].data)
