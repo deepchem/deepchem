@@ -73,6 +73,18 @@ def test_binary_singletask():
                           np.sum(w_task[y_task == 1]))
 
 
+def test_binary_integer_weights():
+    """Test that integer input weights retain fractional class weights."""
+    X = np.zeros((4, 1))
+    y = np.array([[0], [0], [0], [1]])
+    w = np.ones((4, 1), dtype=int)
+    dataset = dc.data.NumpyDataset(X, y, w)
+    transformer = dc.trans.BalancingTransformer(dataset)
+
+    _, _, w_t, _ = transformer.transform_array(X, y, w, dataset.ids)
+    np.testing.assert_allclose(w_t, [[4 / 3], [4 / 3], [4 / 3], [4]])
+
+
 def test_binary_multitask():
     """Test balancing transformer on multitask dataset."""
     n_samples = 10
