@@ -523,6 +523,95 @@ class TestSplitter(unittest.TestCase):
         assert len(merged_dataset) == len(dataset)
         assert sorted(merged_dataset.ids) == (sorted(dataset.ids))
 
+    def test_singletask_stratified_k_fold_split_uses_all_samples(self):
+        """
+        Test that RandomStratifiedSplitter.k_fold_split puts every sample in
+        exactly one validation fold when n_samples is not divisible by k.
+        """
+        n_samples = 23
+        K = 5
+        X = np.zeros((n_samples, 1))
+        y = (np.arange(n_samples) % 2).reshape(-1, 1)
+        ids = np.arange(n_samples)
+        dataset = NumpyDataset(X, y, ids=ids)
+
+        stratified_splitter = dc.splits.RandomStratifiedSplitter()
+        folds = stratified_splitter.k_fold_split(dataset, K)
+
+        cv_ids = []
+        for train, cv in folds:
+            # Every sample is either in train or in cv for each fold.
+            assert len(train) + len(cv) == n_samples
+            assert set(train.ids).isdisjoint(set(cv.ids))
+            cv_ids.extend(cv.ids.tolist())
+        # Every sample is in exactly one validation fold.
+        assert sorted(cv_ids) == list(range(n_samples))
+
+    def test_maxmin_k_fold_split_uses_all_samples(self):
+        """
+        Test that MaxMinSplitter.k_fold_split puts every sample in exactly
+        one validation fold.
+        """
+        smiles = [
+            'C', 'CC', 'CCC', 'CCCC', 'CCCCC', 'CCO', 'CCN', 'c1ccccc1',
+            'CC(=O)O', 'CCCl'
+        ]
+        n_samples = len(smiles)
+        dataset = NumpyDataset(np.zeros((n_samples, 1)),
+                               np.zeros((n_samples, 1)),
+                               ids=np.array(smiles))
+
+        maxmin_splitter = dc.splits.MaxMinSplitter()
+        folds = maxmin_splitter.k_fold_split(dataset, 5, seed=0)
+
+        cv_ids = []
+        for train, cv in folds:
+            assert len(train) + len(cv) == n_samples
+            assert set(train.ids).isdisjoint(set(cv.ids))
+            cv_ids.extend(cv.ids.tolist())
+        assert sorted(cv_ids) == sorted(smiles)
+
+    def test_k_fold_split_keeps_samples_in_third_set(self):
+        """
+        Test that Splitter.k_fold_split does not drop the samples that a
+        splitter returns in the third set even though frac_test is 0.
+        """
+
+        class LeakySplitter(dc.splits.Splitter):
+            """Splitter that always returns one sample in the third set."""
+
+            def split(self,
+                      dataset,
+                      frac_train=0.8,
+                      frac_valid=0.1,
+                      frac_test=0.1,
+                      seed=None,
+                      log_every_n=None):
+                n = len(dataset)
+                cutoff = int(frac_train * n)
+                first = list(range(cutoff))
+                second = list(range(cutoff, n))
+                if second:
+                    third = [second.pop()]
+                elif first:
+                    third = [first.pop()]
+                else:
+                    third = []
+                return first, second, third
+
+        n_samples = 12
+        dataset = NumpyDataset(np.zeros((n_samples, 1)),
+                               np.zeros((n_samples, 1)),
+                               ids=np.arange(n_samples))
+        folds = LeakySplitter().k_fold_split(dataset, 4)
+
+        cv_ids = []
+        for train, cv in folds:
+            assert len(train) + len(cv) == n_samples
+            assert set(train.ids).isdisjoint(set(cv.ids))
+            cv_ids.extend(cv.ids.tolist())
+        assert sorted(cv_ids) == list(range(n_samples))
+
     def test_multitask_random_split(self):
         """
         Test multitask RandomSplitter class.
