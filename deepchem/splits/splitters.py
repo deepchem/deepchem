@@ -620,10 +620,14 @@ class RandomStratifiedSplitter(Splitter):
         # each set to the correct total number.
 
         n_samples = y_present.shape[0]
-        set_size = [
-            int(np.round(n_samples * f))
-            for f in (frac_train, frac_valid, frac_test)
-        ]
+        # Compute the set sizes from cumulative cut points so that rounding
+        # each size separately cannot drop samples or count them twice.
+        cuts = np.round(
+            np.cumsum([0.0, frac_train, frac_valid, frac_test]) *
+            n_samples).astype(int)
+        if np.isclose(frac_train + frac_valid + frac_test, 1.0):
+            cuts[-1] = n_samples
+        set_size = [int(cuts[i + 1] - cuts[i]) for i in range(3)]
         s = 0
         for i in np.random.permutation(range(n_samples)):
             if i not in assigned:

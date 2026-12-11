@@ -341,6 +341,25 @@ class TestSplitter(unittest.TestCase):
         assert np.count_nonzero(y[train]) == 10
         assert np.count_nonzero(y[test]) == 10
 
+    def test_random_stratified_k_fold_keeps_all_samples(self):
+        """
+        Test that RandomStratifiedSplitter.k_fold_split puts every sample in
+        exactly one validation fold.
+        """
+        np.random.seed(0)
+        n_samples, k = 23, 5
+        y = (np.arange(n_samples) % 2).reshape(-1, 1)
+        dataset = dc.data.NumpyDataset(X=np.zeros((n_samples, 1)),
+                                       y=y,
+                                       ids=np.arange(n_samples))
+        folds = dc.splits.RandomStratifiedSplitter().k_fold_split(dataset, k)
+
+        cv_ids = []
+        for train, cv in folds:
+            assert len(train) + len(cv) == n_samples
+            cv_ids += cv.ids.tolist()
+        assert sorted(cv_ids) == list(range(n_samples))
+
     def test_singletask_stratified_column_indices_mask(self):
         """
         Test RandomStratifiedSplitter's split method on dataset with mask.
