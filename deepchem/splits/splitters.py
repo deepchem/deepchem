@@ -82,11 +82,19 @@ class Splitter(object):
             # to k-1.
             frac_fold = 1. / (k - fold)
             train_dir, cv_dir = directories[2 * fold], directories[2 * fold + 1]
-            fold_inds, rem_inds, _ = self.split(rem_dataset,
-                                                frac_train=frac_fold,
-                                                frac_valid=1 - frac_fold,
-                                                frac_test=0,
-                                                **kwargs)
+            fold_inds, rem_inds, extra = self.split(rem_dataset,
+                                                    frac_train=frac_fold,
+                                                    frac_valid=1 - frac_fold,
+                                                    frac_test=0,
+                                                    **kwargs)
+            # Some splitters return a few samples in the third set even though
+            # frac_test=0 (for example because of rounding). Keep them instead
+            # of dropping them: the last fold takes every remaining sample.
+            if fold == k - 1:
+                fold_inds = list(fold_inds) + list(rem_inds) + list(extra)
+                rem_inds = []
+            else:
+                rem_inds = list(rem_inds) + list(extra)
             cv_dataset = rem_dataset.select(fold_inds, select_dir=cv_dir)
             cv_datasets.append(cv_dataset)
             # FIXME: Incompatible types in assignment (expression has type "Dataset", variable has type "DiskDataset")
