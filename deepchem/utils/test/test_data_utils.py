@@ -10,6 +10,15 @@ from deepchem.molnet.load_function.qm9_datasets import QM9_URL
 
 class TestFileLoading(unittest.TestCase):
 
+    def test_load_data_joblib(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paths = [os.path.join(directory, f"{i}.joblib") for i in range(2)]
+            for i, path in enumerate(paths):
+                dc.utils.data_utils.save_to_disk({"index": i}, path)
+            expected = [{"index": 0}, {"index": 1}]
+            self.assertEqual(list(dc.utils.data_utils.load_data(paths)),
+                             expected)
+
     def test_load_sdf_files(self):
         current_dir = os.path.dirname(os.path.realpath(__file__))
         file_path = [os.path.join(current_dir, 'assets', 'gdb9_small.sdf')]

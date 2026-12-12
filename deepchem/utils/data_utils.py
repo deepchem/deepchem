@@ -491,7 +491,7 @@ def load_data(input_files: List[str],
 
     Notes
     -----
-    The supported file types are SDF, CSV and Pickle.
+    The supported file types are SDF, CSV, Pickle and Joblib.
     """
     if len(input_files) == 0:
         raise ValueError("The length of `filenames` must be more than 1.")
@@ -505,6 +505,9 @@ def load_data(input_files: List[str],
     elif file_type == "csv":
         for value in load_csv_files(input_files, shard_size):
             yield value
+    elif file_type == "joblib":
+        for input_file in input_files:
+            yield load_from_disk(input_file)
     elif file_type == "pickle":
         if shard_size is not None:
             logger.info("Ignoring shard_size for pickle input.")
