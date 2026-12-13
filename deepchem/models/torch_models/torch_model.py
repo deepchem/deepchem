@@ -1222,7 +1222,10 @@ class TorchModel(Model):
             a checkpoint, if value_map is None and to create a default assignment map
             if assignment_map is None
         assignment_map: Dict, default None
-            Dictionary mapping the source_model parameters and current model parameters
+            Dictionary mapping the source_model parameters and current model parameters.
+            Keys and values can be parameter objects or their names in the model's
+            state_dict, for example
+            `{'embedding.dense_1.weight': 'embedding.dense_1.weight'}`.
         value_map: Dict, default None
             Dictionary containing source_model trainable parameters mapped to numpy
             arrays. If value_map is None, the values are restored and a default
@@ -1258,10 +1261,26 @@ class TorchModel(Model):
             assignment_map = self._create_assignment_map(
                 source_model=source_model, include_top=include_top)
 
+        source_params = dict(source_model.model.named_parameters())
+        dest_params = dict(self.model.named_parameters())
         for source_var, dest_var in assignment_map.items():
+            # Allow assignment_map to use state_dict names instead of
+            # parameter objects.
+            source_name = source_var if isinstance(source_var, str) else None
+            if source_name is not None:
+                source_var = source_params[source_name]
+            if isinstance(dest_var, str):
+                dest_var = dest_params[dest_var]
             assert source_var.shape == dest_var.shape
-            dest_var.data = torch.as_tensor(value_map[source_var],
-                                            device=self.device)
+            if source_var in value_map:
+                value = value_map[source_var]
+            elif source_name is not None and source_name in value_map:
+                value = value_map[source_name]
+            else:
+                raise KeyError(
+                    "value_map has no entry for source parameter %s" %
+                    (source_name if source_name is not None else source_var))
+            dest_var.data = torch.as_tensor(value, device=self.device)
 
 
 class _StandardLoss(object):
