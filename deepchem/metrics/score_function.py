@@ -192,9 +192,9 @@ def concordance_index(y_true: np.ndarray, y_pred: np.ndarray) -> float:
     Parameters
     ----------
     y_true: np.ndarray
-        continous value
+        Observed values of shape (N,) or (N, 1).
     y_pred: np.ndarray
-        Predicted value
+        Predicted values of shape (N,) or (N, 1).
 
     Returns
     -------
@@ -206,6 +206,13 @@ def concordance_index(y_true: np.ndarray, y_pred: np.ndarray) -> float:
     .. [1] Steck, Harald, et al. "On ranking in survival analysis:
       Bounds on the concordance index." Advances in neural information processing systems (2008): 1209-1216.
     """
+
+    if y_true.ndim == 2 and y_true.shape[1] == 1:
+        y_true = y_true[:, 0]
+    if y_pred.ndim == 2 and y_pred.shape[1] == 1:
+        y_pred = y_pred[:, 0]
+    if y_true.ndim != 1 or y_pred.ndim != 1 or y_true.shape != y_pred.shape:
+        raise ValueError("Expected matching vectors of shape (N,) or (N, 1)")
 
     idx = np.argsort(y_true)
     y_true = y_true[idx]

@@ -2,6 +2,7 @@
 Tests for metricsT.
 """
 import numpy as np
+import pytest
 import deepchem as dc
 
 
@@ -101,3 +102,21 @@ def test_concordance_index():
     y_true = np.array([1, 3, 5, 4, 2])
     y_pred = np.array([1, 3, 4, 4, 2])
     assert metric.compute_singletask_metric(y_true, y_pred) == 0.95
+
+
+def test_concordance_index_column_vectors():
+    """Column labels and predictions should rank samples like flat vectors."""
+    labels = np.array([3, 1, 2, 2])
+    predictions = np.array([4, 1, 1, 3])
+    for y_true in (labels, labels[:, None]):
+        for y_pred in (predictions, predictions[:, None]):
+            # Five comparable pairs, including one tied prediction.
+            assert dc.metrics.concordance_index(y_true, y_pred) == 0.9
+
+
+def test_concordance_index_invalid_shapes():
+    """Reject multiple tasks and mismatched sample counts."""
+    with pytest.raises(ValueError, match="matching vectors"):
+        dc.metrics.concordance_index(np.ones((3, 2)), np.arange(3))
+    with pytest.raises(ValueError, match="matching vectors"):
+        dc.metrics.concordance_index(np.arange(3), np.arange(4))
