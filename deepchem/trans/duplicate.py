@@ -67,6 +67,8 @@ class DuplicateBalancingTransformer(Transformer):
     takes on a limited set of values. This class transforms all of `X`, `y`,
     `w`, `ids`.
 
+    Samples with zero weight are ignored when computing class weights.
+
     Raises
     ------
     `ValueError` if the provided dataset is multitask.
@@ -97,7 +99,9 @@ class DuplicateBalancingTransformer(Transformer):
             raise ValueError("w must be of shape (N,) or (N, n_tasks)")
         self.classes = sorted(np.unique(y))
         # Remove labels with zero weights
-        y = y[w != 0]
+        mask = w != 0
+        y = y[mask]
+        w= w[mask]
         class_weights = []
         # Note that we may have 0 elements of a given class since we remove those
         # labels with zero weight.
