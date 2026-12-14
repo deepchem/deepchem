@@ -163,3 +163,12 @@ class TestDataTransforms(unittest.TestCase):
         image = image.filter(ImageFilter.MedianFilter(size=3))
         check_filtered = np.array(image)
         assert np.allclose(check_filtered, filtered)
+
+
+def test_shift_3d_image():
+    image = np.arange(8 * 8 * 3, dtype=np.float32).reshape(8, 8, 3)
+    dt = DataTransforms(image)
+    height, width = 2, 1
+    expected = scipy.ndimage.shift(image, [height, width, 0])
+    shifted = dt.shift(width, height)
+    assert np.allclose(shifted, expected)
