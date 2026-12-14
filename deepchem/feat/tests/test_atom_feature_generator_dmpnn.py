@@ -2,7 +2,7 @@
 Test for atom feature vector generator and its helper functions
 """
 
-from deepchem.feat.molecule_featurizers.dmpnn_featurizer import get_atomic_num_one_hot, get_atom_chiral_tag_one_hot, get_atom_mass, atom_features, GraphConvConstants
+from deepchem.feat.molecule_featurizers.dmpnn_featurizer import get_atomic_num_one_hot, get_atom_mass, atom_features, GraphConvConstants
 from rdkit import Chem
 import pytest
 import numpy as np
@@ -49,7 +49,7 @@ def example_smiles_n_features():
 
 def test_helper_functions():
     """
-    Test for get_atomic_num_one_hot(), get_atom_chiral_tag_one_hot() and get_atom_mass() helper functions
+    Test the atomic number and mass helpers.
     """
     smiles = 'C'
     m = Chem.MolFromSmiles(smiles)
@@ -61,16 +61,22 @@ def test_helper_functions():
     assert len(f_atomic) == len(req_f)
     assert f_atomic == req_f
 
-    f_chiral_tag = get_atom_chiral_tag_one_hot(
-        atom, GraphConvConstants.ATOM_FEATURES['chiral_tag'])
-    ref_f = [1.0, 0.0, 0.0, 0.0, 0.0]
-    assert len(f_chiral_tag) == len(ref_f)
-    assert f_chiral_tag == ref_f
-
     f_mass = get_atom_mass(atom)
     ref_f = [0.12011]
     assert len(f_mass) == len(ref_f)
     assert f_mass == ref_f
+
+
+@pytest.mark.parametrize('chiral_tag, expected', [
+    (Chem.ChiralType.CHI_UNSPECIFIED, [1, 0, 0, 0, 0]),
+    (Chem.ChiralType.CHI_TETRAHEDRAL_CW, [0, 1, 0, 0, 0]),
+    (Chem.ChiralType.CHI_OCTAHEDRAL, [0, 0, 0, 0, 1]),
+])
+def test_atom_features_chirality(chiral_tag, expected):
+    atom = Chem.MolFromSmiles('C').GetAtomWithIdx(0)
+    atom.SetChiralTag(chiral_tag)
+
+    assert atom_features(atom)[114:119] == expected
 
 
 def test_atom_features_none():
