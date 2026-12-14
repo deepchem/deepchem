@@ -2488,7 +2488,7 @@ class DataTransforms(object):
             return scipy.ndimage.shift(self.Image, [height, width],
                                        order=order,
                                        mode=mode)
-        if len(self.Image.shape == 3):
+        if len(self.Image.shape) == 3:
             return scipy.ndimage.shift(self.Image, [height, width, 0],
                                        order=order,
                                        mode=mode)
