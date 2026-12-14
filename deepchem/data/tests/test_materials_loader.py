@@ -183,3 +183,34 @@ def test_materials_loader_standard_extxyz_default_keys(tmp_path):
     np.testing.assert_allclose(
         dataset.y[0, 1],
         np.array([[0.1, 0.0, 0.0], [-0.1, 0.0, 0.0]], dtype=np.float32))
+
+
+def test_materials_loader_info_arrays_precedence_and_none_calc_results():
+    from types import SimpleNamespace
+    from ase import Atoms
+    from ase.calculators.singlepoint import SinglePointCalculator
+
+    atoms = Atoms("H2", positions=[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    atoms.info["energy"] = 1.5
+    atoms.arrays["forces"] = np.array([[0.1, 0.0, 0.0], [-0.1, 0.0, 0.0]])
+    atoms.calc = SinglePointCalculator(
+        atoms,
+        energy=-99.0,
+        forces=np.array([[-9.0, 0.0, 0.0], [9.0, 0.0, 0.0]]),
+    )
+
+    featurizer = dc.feat.AtomisticRadiusGraphFeaturizer(cutoff=2.5)
+    loader = dc.data.MaterialsLoader(tasks=["energy", "forces"],
+                                     featurizer=featurizer)
+
+    labels = loader._extract_labels(atoms, "in-memory.extxyz", 0)
+    assert float(labels[0]) == pytest.approx(1.5)
+    np.testing.assert_allclose(
+        labels[1],
+        np.array([[0.1, 0.0, 0.0], [-0.1, 0.0, 0.0]], dtype=np.float32))
+
+    missing_atoms = Atoms("H2", positions=[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    missing_atoms.calc = SimpleNamespace(results=None)
+    with pytest.raises(ValueError, match="Missing requested label for task 'energy'"):
+        loader._extract_labels(missing_atoms, "in-memory.extxyz", 0)
+

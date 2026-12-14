@@ -7,6 +7,7 @@ import zipfile
 import time
 import logging
 import warnings
+from collections.abc import Mapping
 from typing import (TYPE_CHECKING, List, Optional, Tuple, Any, Sequence, Union,
                     Iterator)
 
@@ -1975,27 +1976,31 @@ class MaterialsLoader(DataLoader):
             if task == "energy":
                 if self.energy_key in atoms.info:
                     labels[task_index] = atoms.info[self.energy_key]
-                elif (atoms.calc is not None and hasattr(atoms.calc, "results")
-                      and self.energy_key in atoms.calc.results):
-                    labels[task_index] = atoms.calc.results[self.energy_key]
                 else:
-                    raise ValueError(
-                        "Missing requested label for task 'energy' with key "
-                        "'%s' in file '%s' frame %d." %
-                        (self.energy_key, input_path, frame_index))
+                    calc_results = getattr(atoms.calc, "results", None)
+                    if (isinstance(calc_results, Mapping)
+                            and self.energy_key in calc_results):
+                        labels[task_index] = calc_results[self.energy_key]
+                    else:
+                        raise ValueError(
+                            "Missing requested label for task 'energy' with key "
+                            "'%s' in file '%s' frame %d." %
+                            (self.energy_key, input_path, frame_index))
             elif task == "forces":
                 if self.forces_key in atoms.arrays:
                     forces = np.asarray(atoms.arrays[self.forces_key],
                                         dtype=np.float32)
-                elif (atoms.calc is not None and hasattr(atoms.calc, "results")
-                      and self.forces_key in atoms.calc.results):
-                    forces = np.asarray(atoms.calc.results[self.forces_key],
-                                        dtype=np.float32)
                 else:
-                    raise ValueError(
-                        "Missing requested label for task 'forces' with key "
-                        "'%s' in file '%s' frame %d." %
-                        (self.forces_key, input_path, frame_index))
+                    calc_results = getattr(atoms.calc, "results", None)
+                    if (isinstance(calc_results, Mapping)
+                            and self.forces_key in calc_results):
+                        forces = np.asarray(calc_results[self.forces_key],
+                                            dtype=np.float32)
+                    else:
+                        raise ValueError(
+                            "Missing requested label for task 'forces' with key "
+                            "'%s' in file '%s' frame %d." %
+                            (self.forces_key, input_path, frame_index))
                 if forces.shape != (len(atoms), 3):
                     raise ValueError(
                         "Invalid forces shape %s for task 'forces' with key "
