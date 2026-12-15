@@ -101,6 +101,19 @@ class test_molgan_layers(unittest.TestCase):
         assert layer.edges == 5
         assert layer.dropout_rate == 0.0
 
+    @pytest.mark.tensorflow
+    def test_graph_encoder_layer_config_round_trip(self):
+        units = [(128, 64), 128]
+        layer = MolGANEncoderLayer(units=units, dropout_rate=0.1, edges=5)
+
+        config = layer.get_config()
+        restored = MolGANEncoderLayer.from_config(config)
+
+        assert restored.graph_convolution_units == layer.graph_convolution_units
+        assert restored.auxiliary_units == layer.auxiliary_units
+        assert restored.dropout_rate == layer.dropout_rate
+        assert restored.edges == layer.edges
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -835,8 +835,7 @@ class MolGANEncoderLayer(tf.keras.layers.Layer):
         """
 
         config = super(MolGANEncoderLayer, self).get_config()
-        config["graph_convolution_units"] = self.graph_convolution_units
-        config["auxiliary_units"] = self.auxiliary_units
+        config["units"] = [self.graph_convolution_units, self.auxiliary_units]
         config["activation"] = self.activation
         config["dropout_rate"] = self.dropout_rate
         config["edges"] = self.edges
