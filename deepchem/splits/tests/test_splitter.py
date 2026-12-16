@@ -450,6 +450,16 @@ class TestSplitter(unittest.TestCase):
         y_2 = dataset_2.y
         assert np.count_nonzero(y_2) == n_positives / 2
 
+    def test_random_stratified_splitter_1d_y_2d_w(self):
+        ds = dc.data.NumpyDataset(np.zeros((6, 1)),
+                                  y=np.array([1, 1, 1, 0, 0, 0]),
+                                  w=np.ones((6, 1)))
+        train, _, test = dc.splits.RandomStratifiedSplitter().split(
+            ds, 0.5, 0.0, 0.5, seed=0)
+
+        assert 1 <= np.count_nonzero(ds.y[train] == 1) <= 2
+        assert 1 <= np.count_nonzero(ds.y[test] == 1) <= 2
+
     def test_singletask_stratified_train_valid_test_split(self):
         """
         Test RandomStratifiedSplitter on a singletask train/valid/test split.
