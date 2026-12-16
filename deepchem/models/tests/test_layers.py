@@ -877,6 +877,131 @@ def test_torch_lstm_step():
     assert h_out.shape == (n_test, n_feat)
     assert h_copy_out.shape == (n_test, n_feat)
     assert c_out.shape == (n_test, n_feat)
+    # W, U and b must be registered as trainable parameters.
+    assert len(list(layer.parameters())) == 3
+    assert all(p.requires_grad for p in layer.parameters())
+
+
+@pytest.mark.torch
+def test_torch_lstm_step_get_config():
+    """Test that LSTMStep can be recreated from its config."""
+    layer = torch_layers.LSTMStep(10, 20)
+    config = layer.get_config()
+    copied = torch_layers.LSTMStep(**config)
+    assert copied.get_config() == config
+
+
+@pytest.mark.torch
+def test_torch_attn_lstm_embedding():
+    """Test invoking the torch AttnLSTMEmbedding."""
+    max_depth = 5
+    n_test = 5
+    n_support = 11
+    n_feat = 10
+    test = torch.rand(n_test, n_feat)
+    support = torch.rand(n_support, n_feat)
+    layer = torch_layers.AttnLSTMEmbedding(n_test, n_support, n_feat, max_depth)
+    test_out, support_out = layer([test, support])
+    assert test_out.shape == (n_test, n_feat)
+    assert support_out.shape == (n_support, n_feat)
+    # The support set is passed through unchanged.
+    assert torch.equal(support_out, support)
+    assert len(list(layer.parameters())) == 3
+    with pytest.raises(ValueError):
+        layer([test])
+
+
+@pytest.mark.torch
+def test_torch_attn_lstm_embedding_matches_tf():
+    """Test that the torch AttnLSTMEmbedding reproduces the TF layer.
+
+    The TensorFlow layer's weights, inputs and outputs were saved to
+    assets/attn_lstm_embedding_tf.npz.
+    """
+    data = np.load(
+        os.path.join(os.path.dirname(__file__), "assets",
+                     "attn_lstm_embedding_tf.npz"))
+    n_test, n_feat = data['test'].shape
+    n_support = data['support'].shape[0]
+    layer = torch_layers.AttnLSTMEmbedding(n_test, n_support, n_feat, 3)
+    with torch.no_grad():
+        for name in ['W', 'U', 'b']:
+            getattr(layer.lstm, name).copy_(torch.from_numpy(data[name]))
+    test_out, support_out = layer(
+        [torch.from_numpy(data['test']),
+         torch.from_numpy(data['support'])])
+    assert np.allclose(test_out.detach().numpy(), data['test_out'], atol=1e-5)
+    assert np.allclose(support_out.detach().numpy(),
+                       data['support_out'],
+                       atol=1e-5)
+
+
+@pytest.mark.torch
+def test_torch_attn_lstm_embedding_backward():
+    """Test that gradients reach the LSTM weights of AttnLSTMEmbedding."""
+    layer = torch_layers.AttnLSTMEmbedding(5, 11, 10, 3)
+    test_out, _ = layer([torch.rand(5, 10), torch.rand(11, 10)])
+    test_out.sum().backward()
+    for param in layer.parameters():
+        assert param.grad is not None
+        assert torch.any(param.grad != 0)
+
+
+@pytest.mark.torch
+def test_torch_iter_ref_lstm_embedding():
+    """Test invoking the torch IterRefLSTMEmbedding."""
+    max_depth = 5
+    n_test = 5
+    n_support = 11
+    n_feat = 10
+    test = torch.rand(n_test, n_feat)
+    support = torch.rand(n_support, n_feat)
+    layer = torch_layers.IterRefLSTMEmbedding(n_test, n_support, n_feat,
+                                              max_depth)
+    test_out, support_out = layer([test, support])
+    assert test_out.shape == (n_test, n_feat)
+    assert support_out.shape == (n_support, n_feat)
+    assert len(list(layer.parameters())) == 6
+    with pytest.raises(ValueError):
+        layer([test])
+
+
+@pytest.mark.torch
+def test_torch_iter_ref_lstm_embedding_matches_tf():
+    """Test that the torch IterRefLSTMEmbedding reproduces the TF layer.
+
+    The TensorFlow layer's weights, inputs and outputs were saved to
+    assets/iter_ref_lstm_embedding_tf.npz.
+    """
+    data = np.load(
+        os.path.join(os.path.dirname(__file__), "assets",
+                     "iter_ref_lstm_embedding_tf.npz"))
+    n_test, n_feat = data['test'].shape
+    n_support = data['support'].shape[0]
+    layer = torch_layers.IterRefLSTMEmbedding(n_test, n_support, n_feat, 3)
+    with torch.no_grad():
+        for lstm in ['support_lstm', 'test_lstm']:
+            for name in ['W', 'U', 'b']:
+                getattr(getattr(layer, lstm),
+                        name).copy_(torch.from_numpy(data[lstm + '_' + name]))
+    test_out, support_out = layer(
+        [torch.from_numpy(data['test']),
+         torch.from_numpy(data['support'])])
+    assert np.allclose(test_out.detach().numpy(), data['test_out'], atol=1e-5)
+    assert np.allclose(support_out.detach().numpy(),
+                       data['support_out'],
+                       atol=1e-5)
+
+
+@pytest.mark.torch
+def test_torch_iter_ref_lstm_embedding_backward():
+    """Test that gradients reach both LSTMs of IterRefLSTMEmbedding."""
+    layer = torch_layers.IterRefLSTMEmbedding(5, 11, 10, 3)
+    test_out, support_out = layer([torch.rand(5, 10), torch.rand(11, 10)])
+    (test_out.sum() + support_out.sum()).backward()
+    for param in layer.parameters():
+        assert param.grad is not None
+        assert torch.any(param.grad != 0)
 
 
 @pytest.mark.torch

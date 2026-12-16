@@ -295,6 +295,15 @@ Torch Layers
 
 .. autofunction:: deepchem.models.torch_models.layers.cosine_dist
 
+.. autoclass:: deepchem.models.torch_models.layers.LSTMStep
+  :members:
+
+.. autoclass:: deepchem.models.torch_models.layers.AttnLSTMEmbedding
+  :members:
+
+.. autoclass:: deepchem.models.torch_models.layers.IterRefLSTMEmbedding
+  :members:
+
 .. autoclass:: deepchem.models.torch_models.layers.DAGLayer
   :members:
 
