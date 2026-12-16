@@ -2191,19 +2191,52 @@ class NeighborList(nn.Module):
             (self.n_cells, self.ndim)).to(torch.float)
 
 
+def keras_hard_sigmoid(x: torch.Tensor) -> torch.Tensor:
+    """Hard sigmoid as defined by Keras 2: ``clip(0.2 * x + 0.5, 0, 1)``.
+
+    This differs from :func:`torch.nn.functional.hardsigmoid`, which uses a
+    slope of 1/6 and saturates at +/-3. The TensorFlow layers in DeepChem
+    (built against Keras 2) use this version, so the PyTorch ports use it
+    too in order to produce the same outputs.
+
+    Examples
+    --------
+    >>> import torch
+    >>> from deepchem.models.torch_models.layers import keras_hard_sigmoid
+    >>> keras_hard_sigmoid(torch.tensor([-3.0, -1.0, 0.0, 1.0, 3.0]))
+    tensor([0.0000, 0.3000, 0.5000, 0.7000, 1.0000])
+    """
+    return torch.clamp(0.2 * x + 0.5, min=0.0, max=1.0)
+
+
 class LSTMStep(nn.Module):
     """Layer that performs a single step LSTM update.
 
     This is the Torch equivalent of the original implementation using Keras.
+    Note that it is *not* a full LSTM recurrent network. The LSTMStep layer is
+    useful as a primitive for designing layers such as the
+    :class:`AttnLSTMEmbedding` or the :class:`IterRefLSTMEmbedding`.
+
+    Examples
+    --------
+    >>> import torch
+    >>> from deepchem.models.torch_models.layers import LSTMStep
+    >>> n_test, n_feat = 5, 10
+    >>> layer = LSTMStep(n_feat, 2 * n_feat)
+    >>> x = torch.rand(n_test, 2 * n_feat)
+    >>> h_tm1, c_tm1 = layer.get_initial_states((n_test, n_feat))
+    >>> h, (h_copy, c) = layer([x, h_tm1, c_tm1])
+    >>> h.shape
+    torch.Size([5, 10])
     """
 
     def __init__(self,
-                 output_dim,
-                 input_dim,
-                 init_fn='xavier_uniform_',
-                 inner_init_fn='orthogonal_',
-                 activation_fn='tanh',
-                 inner_activation_fn='hardsigmoid',
+                 output_dim: int,
+                 input_dim: int,
+                 init_fn: str = 'xavier_uniform_',
+                 inner_init_fn: str = 'orthogonal_',
+                 activation_fn: str = 'tanh',
+                 inner_activation_fn: str = 'hard_sigmoid',
                  **kwargs):
         """
         Parameters
@@ -2219,7 +2252,11 @@ class LSTMStep(nn.Module):
         activation_fn: str
             PyTorch activation to use for output.
         inner_activation_fn: str
-            PyTorch activation to use for inner steps.
+            PyTorch activation to use for inner steps. The default,
+            'hard_sigmoid', is the Keras 2 hard sigmoid
+            (see :func:`keras_hard_sigmoid`), which matches the TensorFlow
+            implementation. Any function name from `torch.nn.functional`,
+            such as 'hardsigmoid' or 'sigmoid', can also be used.
         """
 
         super(LSTMStep, self).__init__(**kwargs)
@@ -2229,13 +2266,20 @@ class LSTMStep(nn.Module):
         # No other forget biases supported right now.
         self.activation = activation_fn
         self.inner_activation = inner_activation_fn
-        self.activation_fn = get_activation(activation_fn)
-        self.inner_activation_fn = get_activation(inner_activation_fn)
+        self.activation_fn = self._resolve_activation(activation_fn)
+        self.inner_activation_fn = self._resolve_activation(inner_activation_fn)
         self.input_dim = input_dim
         self.build()
 
-    def get_config(self):
-        config = super(LSTMStep, self).get_config()
+    @staticmethod
+    def _resolve_activation(fn: str) -> Callable:
+        if fn == 'hard_sigmoid':
+            return keras_hard_sigmoid
+        return get_activation(fn)
+
+    def get_config(self) -> Dict[str, Any]:
+        """Returns the arguments needed to recreate this layer."""
+        config: Dict[str, Any] = {}
         config['output_dim'] = self.output_dim
         config['input_dim'] = self.input_dim
         config['init_fn'] = self.init
@@ -2244,20 +2288,41 @@ class LSTMStep(nn.Module):
         config['inner_activation_fn'] = self.inner_activation
         return config
 
-    def get_initial_states(self, input_shape):
-        return [torch.zeros(input_shape), torch.zeros(input_shape)]
+    def get_initial_states(
+            self,
+            input_shape: Sequence[int],
+            device: Optional[torch.device] = None) -> List[torch.Tensor]:
+        """Returns zero-valued (h, c) states of shape `input_shape`.
+
+        Parameters
+        ----------
+        input_shape: Sequence[int]
+            Shape of each state, usually `(batch_size, output_dim)`.
+        device: torch.device, optional
+            Device to create the states on. Defaults to the device of
+            the layer's weights.
+        """
+        if device is None:
+            device = self.W.device
+        return [
+            torch.zeros(input_shape, device=device),
+            torch.zeros(input_shape, device=device)
+        ]
 
     def build(self):
         """Constructs learnable weights for this layer."""
         init = getattr(initializers, self.init)
         inner_init = getattr(initializers, self.inner_init)
-        self.W = init(torch.empty(self.input_dim, 4 * self.output_dim))
-        self.U = inner_init(torch.empty(self.output_dim, 4 * self.output_dim))
-
-        self.b = torch.tensor(np.hstack(
-            (np.zeros(self.output_dim), np.ones(self.output_dim),
-             np.zeros(self.output_dim), np.zeros(self.output_dim))),
-                              dtype=torch.float32)
+        self.W = nn.Parameter(
+            init(torch.empty(self.input_dim, 4 * self.output_dim)))
+        self.U = nn.Parameter(
+            inner_init(torch.empty(self.output_dim, 4 * self.output_dim)))
+        # The forget gate bias is initialized to one.
+        self.b = nn.Parameter(
+            torch.tensor(np.hstack(
+                (np.zeros(self.output_dim), np.ones(self.output_dim),
+                 np.zeros(self.output_dim), np.zeros(self.output_dim))),
+                         dtype=torch.float32))
 
     def forward(self, inputs):
         """Execute this layer on input tensors.
@@ -2272,9 +2337,10 @@ class LSTMStep(nn.Module):
         list
             Returns h, [h, c]
         """
-        x, h_tm1, c_tm1 = inputs
-        x, h_tm1, c_tm1 = torch.tensor(x), torch.tensor(h_tm1), torch.tensor(
-            c_tm1)
+        x, h_tm1, c_tm1 = [
+            torch.as_tensor(t, dtype=self.W.dtype, device=self.W.device)
+            for t in inputs
+        ]
 
         z = torch.matmul(x, self.W) + torch.matmul(h_tm1, self.U) + self.b
 
@@ -2290,6 +2356,246 @@ class LSTMStep(nn.Module):
 
         h = o * self.activation_fn(c)
         return h, [h, c]
+
+
+class AttnLSTMEmbedding(nn.Module):
+    """Implements AttnLSTM as in matching networks paper.
+
+    This is the Torch equivalent of the original implementation using Keras.
+
+    The AttnLSTM embedding adjusts two sets of vectors, the "test" and
+    "support" sets. The "support" consists of a set of evidence vectors.
+    Think of these as the small training set for low-data machine
+    learning.  The "test" consists of the queries we wish to answer with
+    the small amounts of available data. The AttnLSTMEmbedding allows us to
+    modify the embedding of the "test" set depending on the contents of
+    the "support".  The AttnLSTMEmbedding is thus a type of learnable
+    metric that allows a network to modify its internal notion of
+    distance.
+
+    See references [1]_ [2]_ for more details.
+
+    Examples
+    --------
+    >>> import torch
+    >>> from deepchem.models.torch_models.layers import AttnLSTMEmbedding
+    >>> n_test, n_support, n_feat, max_depth = 5, 11, 10, 3
+    >>> layer = AttnLSTMEmbedding(n_test, n_support, n_feat, max_depth)
+    >>> test = torch.rand(n_test, n_feat)
+    >>> support = torch.rand(n_support, n_feat)
+    >>> test_out, support_out = layer([test, support])
+    >>> test_out.shape, support_out.shape
+    (torch.Size([5, 10]), torch.Size([11, 10]))
+
+    References
+    ----------
+    .. [1] Vinyals, Oriol, et al. "Matching networks for one shot learning."
+        Advances in neural information processing systems. 2016.
+    .. [2] Vinyals, Oriol, Samy Bengio, and Manjunath Kudlur. "Order matters:
+        Sequence to sequence for sets." arXiv preprint arXiv:1511.06391 (2015).
+    """
+
+    def __init__(self, n_test: int, n_support: int, n_feat: int, max_depth: int,
+                 **kwargs):
+        """
+        Parameters
+        ----------
+        n_test: int
+            Size of test set.
+        n_support: int
+            Size of support set.
+        n_feat: int
+            Number of features per atom
+        max_depth: int
+            Number of "processing steps" used by sequence-to-sequence for sets model.
+        """
+        super(AttnLSTMEmbedding, self).__init__(**kwargs)
+        self.max_depth = max_depth
+        self.n_test = n_test
+        self.n_support = n_support
+        self.n_feat = n_feat
+        self.lstm = LSTMStep(n_feat, 2 * n_feat)
+
+    def get_config(self) -> Dict[str, Any]:
+        """Returns the arguments needed to recreate this layer."""
+        return {
+            'n_test': self.n_test,
+            'n_support': self.n_support,
+            'n_feat': self.n_feat,
+            'max_depth': self.max_depth
+        }
+
+    def forward(self, inputs: List[torch.Tensor]) -> List[torch.Tensor]:
+        """Execute this layer on input tensors.
+
+        Parameters
+        ----------
+        inputs: list
+            List of two tensors (X, Xp). X should be of shape (n_test,
+            n_feat) and Xp should be of shape (n_support, n_feat) where
+            n_test is the size of the test set, n_support that of the support
+            set, and n_feat is the number of per-atom features.
+
+        Returns
+        -------
+        list
+            Returns two tensors of same shape as input. Namely the output
+            shape will be [(n_test, n_feat), (n_support, n_feat)]
+        """
+        if len(inputs) != 2:
+            raise ValueError(
+                "AttnLSTMEmbedding layer must have exactly two parents")
+        # x is test set, xp is support set.
+        x, xp = [
+            torch.as_tensor(t,
+                            dtype=self.lstm.W.dtype,
+                            device=self.lstm.W.device) for t in inputs
+        ]
+
+        # Get initializations
+        q = torch.zeros(x.shape[0], self.n_feat, device=x.device)
+        states = self.lstm.get_initial_states((x.shape[0], self.n_feat),
+                                              device=x.device)
+
+        for d in range(self.max_depth):
+            # Process using attention
+            # Eqn (4), appendix A.1 of Matching Networks paper
+            e = cosine_dist(x + q, xp)
+            a = torch.softmax(e, dim=-1)
+            r = torch.matmul(a, xp)
+
+            # Generate new attention states
+            y = torch.cat([q, r], dim=1)
+            q, states = self.lstm([y] + states)
+        return [x + q, xp]
+
+
+class IterRefLSTMEmbedding(nn.Module):
+    """Implements the Iterative Refinement LSTM.
+
+    This is the Torch equivalent of the original implementation using Keras.
+
+    Much like AttnLSTMEmbedding, the IterRefLSTMEmbedding is another type
+    of learnable metric which adjusts "test" and "support." Recall that
+    "support" is the small amount of data available in a low data machine
+    learning problem, and that "test" is the query. The AttnLSTMEmbedding
+    only modifies the "test" based on the contents of the support.
+    However, the IterRefLSTM modifies both the "support" and "test" based
+    on each other. This allows the learnable metric to be more malleable
+    than that from AttnLSTMEmbedding.
+
+    Examples
+    --------
+    >>> import torch
+    >>> from deepchem.models.torch_models.layers import IterRefLSTMEmbedding
+    >>> n_test, n_support, n_feat, max_depth = 5, 11, 10, 3
+    >>> layer = IterRefLSTMEmbedding(n_test, n_support, n_feat, max_depth)
+    >>> test = torch.rand(n_test, n_feat)
+    >>> support = torch.rand(n_support, n_feat)
+    >>> test_out, support_out = layer([test, support])
+    >>> test_out.shape, support_out.shape
+    (torch.Size([5, 10]), torch.Size([11, 10]))
+    """
+
+    def __init__(self, n_test: int, n_support: int, n_feat: int, max_depth: int,
+                 **kwargs):
+        """
+        Unlike the AttnLSTM model which only modifies the test vectors
+        additively, this model allows for an additive update to be
+        performed to both test and support using information from each
+        other.
+
+        Parameters
+        ----------
+        n_test: int
+            Size of test set.
+        n_support: int
+            Size of support set.
+        n_feat: int
+            Number of input atom features
+        max_depth: int
+            Number of LSTM Embedding layers.
+        """
+        super(IterRefLSTMEmbedding, self).__init__(**kwargs)
+        self.max_depth = max_depth
+        self.n_test = n_test
+        self.n_support = n_support
+        self.n_feat = n_feat
+        # Support set lstm
+        self.support_lstm = LSTMStep(n_feat, 2 * n_feat)
+        # Test lstm
+        self.test_lstm = LSTMStep(n_feat, 2 * n_feat)
+
+    def get_config(self) -> Dict[str, Any]:
+        """Returns the arguments needed to recreate this layer."""
+        return {
+            'n_test': self.n_test,
+            'n_support': self.n_support,
+            'n_feat': self.n_feat,
+            'max_depth': self.max_depth
+        }
+
+    def forward(self, inputs: List[torch.Tensor]) -> List[torch.Tensor]:
+        """Execute this layer on input tensors.
+
+        Parameters
+        ----------
+        inputs: list
+            List of two tensors (X, Xp). X should be of shape (n_test,
+            n_feat) and Xp should be of shape (n_support, n_feat) where
+            n_test is the size of the test set, n_support that of the
+            support set, and n_feat is the number of per-atom features.
+
+        Returns
+        -------
+        list
+            Returns two tensors of same shape as input. Namely the output
+            shape will be [(n_test, n_feat), (n_support, n_feat)]
+        """
+        if len(inputs) != 2:
+            raise ValueError(
+                "IterRefLSTMEmbedding layer must have exactly two parents")
+        x, xp = [
+            torch.as_tensor(t,
+                            dtype=self.support_lstm.W.dtype,
+                            device=self.support_lstm.W.device) for t in inputs
+        ]
+        n_test, n_support = x.shape[0], xp.shape[0]
+
+        # Get initializations
+        p = torch.zeros(n_test, self.n_feat, device=x.device)
+        q = torch.zeros(n_support, self.n_feat, device=x.device)
+        # Rename support
+        z = xp
+        states = self.support_lstm.get_initial_states((n_support, self.n_feat),
+                                                      device=x.device)
+        x_states = self.test_lstm.get_initial_states((n_test, self.n_feat),
+                                                     device=x.device)
+
+        for d in range(self.max_depth):
+            # Process support xp using attention
+            e = cosine_dist(z + q, xp)
+            a = torch.softmax(e, dim=-1)
+            # Get linear combination of support set
+            r = torch.matmul(a, xp)
+
+            # Process test x using attention
+            x_e = cosine_dist(x + p, z)
+            x_a = torch.softmax(x_e, dim=-1)
+            s = torch.matmul(x_a, z)
+
+            # Generate new support attention states
+            qr = torch.cat([q, r], dim=1)
+            q, states = self.support_lstm([qr] + states)
+
+            # Generate new test attention states
+            ps = torch.cat([p, s], dim=1)
+            p, x_states = self.test_lstm([ps] + x_states)
+
+            # Redefine
+            z = r
+
+        return [x + p, xp + q]
 
 
 class AtomicConvolution(nn.Module):
