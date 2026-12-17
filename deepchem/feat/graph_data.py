@@ -106,6 +106,9 @@ class GraphData:
         for key, value in self.kwargs.items():
             setattr(self, key, value)
 
+    def _current_kwargs(self) -> dict:
+        return {key: getattr(self, key) for key in self.kwargs}
+
     def __repr__(self) -> str:
         """Returns a string containing the printable representation of the object"""
         cls = self.__class__.__name__
@@ -119,7 +122,7 @@ class GraphData:
         out = "%s(node_features=%s, edge_index=%s, edge_features=%s" % (
             cls, node_features_str, edge_index_str, edge_features_str)
         # Adding shapes of kwargs
-        for key, value in self.kwargs.items():
+        for key, value in self._current_kwargs().items():
             if isinstance(value, np.ndarray):
                 out += (', ' + key + '=' + str(list(value.shape)))
             elif isinstance(value, str):
@@ -155,7 +158,7 @@ class GraphData:
         if node_pos_features is not None:
             node_pos_features = torch.from_numpy(self.node_pos_features).float()
         kwargs = {}
-        for key, value in self.kwargs.items():
+        for key, value in self._current_kwargs().items():
             kwargs[key] = torch.from_numpy(value).float()
         return Data(x=torch.from_numpy(self.node_features).float(),
                     edge_index=torch.from_numpy(self.edge_index).long(),
@@ -249,7 +252,7 @@ class GraphData:
             graph_copy.node_pos_features = None
 
         graph_copy.kwargs = {}
-        for key, value in self.kwargs.items():
+        for key, value in self._current_kwargs().items():
             if isinstance(value, np.ndarray):
                 value = torch.from_numpy(value).to(device)
                 graph_copy.kwargs[key] = value
@@ -310,7 +313,7 @@ class GraphData:
         subgraph_data = GraphData(node_features=subgraph_node_features,
                                   edge_index=subgraph_edge_index,
                                   edge_features=subgraph_edge_features,
-                                  **self.kwargs)
+                                  **self._current_kwargs())
 
         return subgraph_data, node_mapping
 
