@@ -30,6 +30,9 @@ class TestGeometryUtils(unittest.TestCase):
             norm_vector = unit_vector(vector)
             self.assertAlmostEqual(np.linalg.norm(norm_vector), 1.0)
 
+        with self.assertRaises(ValueError):
+            unit_vector(np.zeros(3))
+
     def test_angle_between(self):
         for _ in range(10):
             v1 = np.random.rand(3,)
@@ -40,11 +43,25 @@ class TestGeometryUtils(unittest.TestCase):
             self.assertAlmostEqual(angle_between(v1, v1), 0.0)
             self.assertAlmostEqual(angle_between(v1, -v1), np.pi)
 
+        zero = np.zeros(3)
+        vector = np.array([1.0, 0.0, 0.0])
+        for vector_i, vector_j in ((zero, zero), (zero, vector),
+                                   (vector, zero)):
+            with self.assertRaises(ValueError):
+                angle_between(vector_i, vector_j)
+
+        # A small but nonzero vector still has a well-defined direction.
+        self.assertAlmostEqual(
+            angle_between(np.array([1e-16, 0.0, 0.0]), vector), 0.0)
+
     def test_is_angle_within_cutoff(self):
         v1 = np.array([1, 0, 0])
         v2 = np.array([-1, 0, 0])
         angle_cutoff = 10
         assert is_angle_within_cutoff(v1, v2, angle_cutoff)
+
+        with self.assertRaises(ValueError):
+            is_angle_within_cutoff(np.zeros(3), v2, angle_cutoff)
 
     def test_compute_pairwise_distances(self):
         n1 = 10
