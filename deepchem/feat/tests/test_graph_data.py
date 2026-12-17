@@ -218,6 +218,61 @@ class TestGraph(unittest.TestCase):
         assert (g.user_defined_attribute1 == np.array([[0, 1], [2, 3],
                                                        [4, 5]])).all()
 
+    def _make_graph(self, **kwargs):
+        return GraphData(node_features=np.ones((2, 1)),
+                         edge_index=np.array([[0], [1]]),
+                         edge_features=np.ones((1, 1)),
+                         **kwargs)
+
+    def test_reassigned_attributes(self):
+        graph = self._make_graph(z=np.array([1]), label='old')
+        graph.z = np.array([7, 8])
+        graph.label = 'new'
+        assert 'z=[2], label=new' in repr(graph)
+
+    def test_reassigned_subgraph_attributes(self):
+        graph = self._make_graph(z=np.array([1]), label='old')
+        graph.z = np.array([7])
+        graph.label = 'new'
+        subgraph, _ = graph.subgraph([0, 1])
+        np.testing.assert_array_equal(subgraph.z, [7])
+        assert subgraph.label == 'new'
+        assert self._make_graph().subgraph([0, 1])[0].kwargs == {}
+
+    def test_reassigned_batch_attributes(self):
+        first = self._make_graph(z=np.array([1]))
+        second = self._make_graph(z=np.array([1]))
+        first.z = np.array([7])
+        batch = BatchGraphData([first, second])
+        np.testing.assert_array_equal(batch.z, [[7], [1]])
+        np.testing.assert_array_equal(second.z, [1])
+
+    @pytest.mark.torch
+    def test_reassigned_torch_attributes(self):
+        import torch
+
+        graph = self._make_graph(z=np.array([1]), label='sample')
+        graph.z = np.array([7])
+        converted = graph.numpy_to_torch()
+        assert torch.equal(converted.z, torch.tensor([7]))
+        assert converted.kwargs['z'] is converted.z
+        assert converted.label == 'sample'
+        assert 'label' not in converted.kwargs
+        assert isinstance(graph.z, np.ndarray)
+        np.testing.assert_array_equal(graph.z, [7])
+
+    @pytest.mark.torch
+    def test_reassigned_pyg_attributes(self):
+        import torch
+
+        graph = self._make_graph(z=np.array([1]))
+        graph.z = np.array([7])
+        converted = graph.to_pyg_graph()
+        assert torch.equal(converted.z, torch.tensor([7.]))
+        assert converted.z.dtype == torch.float32
+        assert isinstance(graph.z, np.ndarray)
+        np.testing.assert_array_equal(graph.z, [7])
+
     def test_shortest_path_length(self):
         node_features = np.random.rand(5, 10)
         edge_index = np.array([[0, 1, 2, 3, 4], [1, 2, 3, 4, 0]],
