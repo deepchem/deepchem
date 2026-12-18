@@ -563,13 +563,17 @@ class RandomStratifiedSplitter(Splitter):
             A tuple `(train_inds, valid_inds, test_inds)` of the indices (integers) for
             the various splits.
         """
-        y_present = (dataset.y != 0) * (dataset.w != 0)
-        if len(y_present.shape) == 1:
-            y_present = np.expand_dims(y_present, 1)
-        elif len(y_present.shape) > 2:
-            raise ValueError(
-                'RandomStratifiedSplitter cannot be applied when y has more than two dimensions'
-            )
+        y=dataset.y
+        w=dataset.w
+
+        # Ensuring that y andd w have compatible di,ensions before broadcasting.
+        if y.ndim==1:
+            y=np.expand_dims(y,axis=1)
+        if w.ndim==1:
+            w=np.expand_dims(w,axis=1)
+        if w.ndim > 2 or y.ndim > 2:
+            raise ValueError("RandomStratifiedSplitter cannot be applied when w or y have greater than 2 dimensions")
+        y_present=(y!=0)* (w !=0)
         if seed is not None:
             np.random.seed(seed)
 

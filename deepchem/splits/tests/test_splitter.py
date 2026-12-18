@@ -614,3 +614,37 @@ class TestSplitter(unittest.TestCase):
             cv_folds[1][1])
         assert len(multitask_dataset) == len(cv_folds[2][0]) + len(
             cv_folds[2][1])
+    def test_random_stratified_split_1d_y_2d_w(self):
+        """Test RandomStratifiedSplitter with 1D y and 2D w."""
+
+        n_samples = 100
+        n_positives = 20
+        n_features = 10 
+
+        X = np.random.rand(n_samples, n_features)   
+        y = np.zeros(n_samples)
+        y[:n_positives] = 1 
+        w = np.ones((n_samples, 1))
+        ids = np.arange(n_samples)
+
+        dataset = dc.data.NumpyDataset(X, y, w, ids)
+
+        splitter = dc.splits.RandomStratifiedSplitter()
+
+        train_idx, _, test_idx = splitter.split(
+            dataset,
+            frac_train=0.5,
+            frac_valid=0.0,
+            frac_test=0.5,
+            seed=42
+        )
+
+        train_labels = dataset.y[train_idx]
+        test_labels = dataset.y[test_idx]
+
+        # verify  that  both classes are  represented in each split.
+        assert np.count_nonzero(train_labels == 1) == 10
+        assert np.count_nonzero(test_labels == 1) == 10
+
+        assert len(train_idx) == 50
+        assert len(test_idx) == 50
