@@ -935,8 +935,8 @@ class SpecifiedSplitter(Splitter):
         valid_test = set(valid_indices) | set(test_indices)
         train_indices = [i for i in indices if i not in valid_test]
 
-        return (np.array(train_indices, dtype=int),
-                np.array(valid_indices, dtype=int),
+        return (np.array(train_indices,
+                         dtype=int), np.array(valid_indices, dtype=int),
                 np.array(test_indices, dtype=int))
 
 
