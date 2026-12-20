@@ -574,6 +574,31 @@ class TestSplitter(unittest.TestCase):
         assert len(valid_data) == 1
         assert len(test_data) == 1
 
+        # Test when valid_indices is omitted (None)
+        splitter_no_valid = dc.splits.SpecifiedSplitter(test_indices=[8])
+        train, valid, test = splitter_no_valid.train_valid_test_split(
+            solubility_dataset)
+        assert len(train) == 9
+        assert len(valid) == 0
+        assert len(test) == 1
+
+        # Test when test_indices is omitted (None)
+        splitter_no_test = dc.splits.SpecifiedSplitter(valid_indices=[7])
+        train, valid, test = splitter_no_test.train_valid_test_split(
+            solubility_dataset)
+        assert len(train) == 9
+        assert len(valid) == 1
+        assert len(test) == 0
+
+        # Test when all samples are in valid and test (empty train set)
+        splitter_no_train = dc.splits.SpecifiedSplitter(
+            valid_indices=list(range(5)), test_indices=list(range(5, 10)))
+        train, valid, test = splitter_no_train.train_valid_test_split(
+            solubility_dataset)
+        assert len(train) == 0
+        assert len(valid) == 5
+        assert len(test) == 5
+
     def test_random_seed(self):
         """Test that splitters use the random seed correctly."""
         dataset = load_solubility_data()
@@ -614,3 +639,12 @@ class TestSplitter(unittest.TestCase):
             cv_folds[1][1])
         assert len(multitask_dataset) == len(cv_folds[2][0]) + len(
             cv_folds[2][1])
+
+    def test_specified_split_numpy_empty_indices(self):
+        """Test SpecifiedSplitter on NumpyDataset with empty splits."""
+        dataset = dc.data.NumpyDataset(np.random.rand(5, 2),
+                                       np.random.rand(5, 1))
+        splitter = dc.splits.SpecifiedSplitter(test_indices=[3, 4])
+        train, valid, test = splitter.train_valid_test_split(dataset)
+        assert (len(train), len(valid), len(test)) == (3, 0, 2)
+        assert all(inds.dtype.kind == "i" for inds in splitter.split(dataset))
