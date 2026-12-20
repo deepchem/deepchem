@@ -466,22 +466,27 @@ class Dataset(object):
         y_means = np.zeros(y_shape[1:])
         y_m2 = np.zeros(y_shape[1:])
         n = 0
-        for X, y, _, _ in self.itersamples():
+        n1 = np.zeros(y_shape[1:])
+        for X, y, w, _ in self.itersamples():
             n += 1
             if X_stats:
                 dx = X - X_means
                 X_means += dx / n
                 X_m2 += dx * (X - X_means)
-            if y_stats:
-                dy = y - y_means
-                y_means += dy / n
-                y_m2 += dy * (y - y_means)
-        if n < 2:
-            X_stds = np.zeros(x_shape[1:])
-            y_stds = np.zeros(y_shape[1:])
+            for i, (yi, wi) in enumerate(zip(y, w)):
+                if wi == 0:
+                    continue
+                n1[i] += 1
+                if y_stats:
+                  dy = yi - y_means[i]
+                  y_means += dy / n1
+                  y_m2 += dy * (y[i] - y_means[i])
+        if n < 2 or np.any(n1 < 2):
+             X_stds = np.zeros(x_shape[1:])
+             y_stds = np.zeros(y_shape[1:])
         else:
             X_stds = np.sqrt(X_m2 / n)
-            y_stds = np.sqrt(y_m2 / n)
+            y_stds = np.sqrt(y_m2 / n1)
         if X_stats and not y_stats:
             return X_means, X_stds
         elif y_stats and not X_stats:
