@@ -383,7 +383,7 @@ class RandomSplitter(Splitter):
         num_datapoints = len(dataset)
         train_cutoff = int(frac_train * num_datapoints)
         valid_cutoff = int((frac_train + frac_valid) * num_datapoints)
-        shuffled = np.random.permutation(range(num_datapoints))
+        shuffled = np.random.permutation(num_datapoints)
         return (shuffled[:train_cutoff], shuffled[train_cutoff:valid_cutoff],
                 shuffled[valid_cutoff:])
 
