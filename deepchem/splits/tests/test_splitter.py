@@ -614,3 +614,9 @@ class TestSplitter(unittest.TestCase):
             cv_folds[1][1])
         assert len(multitask_dataset) == len(cv_folds[2][0]) + len(
             cv_folds[2][1])
+
+    def test_random_splitter_empty_dataset(self):
+        dataset = dc.data.NumpyDataset(np.empty((0, 5)), np.empty((0,)))
+        splitter = dc.splits.RandomSplitter()
+        splits = splitter.train_valid_test_split(dataset, seed=42)
+        assert [len(split) for split in splits] == [0, 0, 0]
