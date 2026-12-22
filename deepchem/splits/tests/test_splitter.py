@@ -75,6 +75,23 @@ class TestSplitter(unittest.TestCase):
     Test some basic splitters.
     """
 
+    def test_random_split_empty_dataset(self):
+        """Test RandomSplitter with an empty dataset."""
+        dataset = NumpyDataset(
+            np.empty((0, 5)),
+            np.empty((0,))
+        )
+
+        splitter = dc.splits.RandomSplitter()
+
+        train_data, valid_data, test_data = \
+            splitter.train_valid_test_split(dataset, seed=42)
+
+        assert len(train_data) == 0
+        assert len(valid_data) == 0
+        assert len(test_data) == 0
+
+
     def test_random_group_split(self):
         solubility_dataset = load_solubility_data()
 
