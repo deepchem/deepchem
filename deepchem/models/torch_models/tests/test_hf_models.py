@@ -364,3 +364,146 @@ def test_load_molformer_model_from_hf_checkpoint(tmpdir):
                                         from_hf_checkpoint=True)
     assert finetune_model.model.config.problem_type == 'regression'
     assert finetune_model.model.config.num_labels == 1
+
+
+@pytest.mark.hf
+def test_load_from_hf_checkpoint_rebuilds_optimizer(tmpdir, hf_tokenizer,
+                                                    smiles_regression_dataset):
+    from transformers.models.roberta import (RobertaConfig,
+                                             RobertaForSequenceClassification)
+
+    config = RobertaConfig(vocab_size=hf_tokenizer.vocab_size,
+                           hidden_size=16,
+                           num_hidden_layers=1,
+                           num_attention_heads=2,
+                           intermediate_size=32,
+                           problem_type='regression',
+                           num_labels=1)
+
+    checkpoint_dir = os.path.join(tmpdir, 'hf_ckpt')
+    RobertaForSequenceClassification(config).save_pretrained(checkpoint_dir)
+
+    initial_model = RobertaForSequenceClassification(config)
+    hf_model = HuggingFaceModel(model=initial_model,
+                                tokenizer=hf_tokenizer,
+                                task='regression',
+                                learning_rate=1e-2,
+                                device=torch.device('cpu'))
+    hf_model.fit(smiles_regression_dataset, nb_epoch=1)
+
+    old_model = hf_model.model
+    old_optimizer = hf_model._pytorch_optimizer
+    old_param_ids = {id(p) for p in old_model.parameters()}
+
+    hf_model.load_from_pretrained(checkpoint_dir, from_hf_checkpoint=True)
+    new_model = hf_model.model
+    new_param_ids = {id(p) for p in new_model.parameters()}
+
+    assert new_model is not old_model
+    assert old_param_ids.isdisjoint(new_param_ids)
+    assert hf_model.model_class is new_model.__class__
+
+    before = {
+        k: v.detach().clone()
+        for k, v in new_model.state_dict().items()
+    }
+    hf_model.fit(smiles_regression_dataset, nb_epoch=2)
+
+    assert hf_model._pytorch_optimizer is not old_optimizer
+    opt_param_ids = {
+        id(p)
+        for group in hf_model._pytorch_optimizer.param_groups
+        for p in group['params']
+    }
+    assert opt_param_ids == new_param_ids
+    assert any(
+        not torch.allclose(before[k], v)
+        for k, v in new_model.state_dict().items())
+
+
+@pytest.mark.hf
+def test_load_from_hf_checkpoint_clears_optimizer_for_vars(
+        tmpdir, hf_tokenizer, smiles_regression_dataset):
+    from transformers.models.roberta import (RobertaConfig,
+                                             RobertaForSequenceClassification)
+
+    config = RobertaConfig(vocab_size=hf_tokenizer.vocab_size,
+                           hidden_size=16,
+                           num_hidden_layers=1,
+                           num_attention_heads=2,
+                           intermediate_size=32,
+                           problem_type='regression',
+                           num_labels=1)
+
+    checkpoint_dir = os.path.join(tmpdir, 'hf_ckpt')
+    RobertaForSequenceClassification(config).save_pretrained(checkpoint_dir)
+
+    hf_model = HuggingFaceModel(model=RobertaForSequenceClassification(config),
+                                tokenizer=hf_tokenizer,
+                                task='regression',
+                                learning_rate=1e-2,
+                                device=torch.device('cpu'))
+
+    # Pass a list (not a generator) to stay isolated from the separate
+    # generator-exhaustion issue in HuggingFaceModel.fit_generator().
+    old_vars = list(hf_model.model.classifier.parameters())
+    hf_model.fit(smiles_regression_dataset, nb_epoch=1, variables=old_vars)
+    assert len(hf_model._optimizer_for_vars) == 1
+
+    hf_model.load_from_pretrained(checkpoint_dir, from_hf_checkpoint=True)
+    assert hf_model._optimizer_for_vars == {}
+
+    new_vars = list(hf_model.model.classifier.parameters())
+    before = [p.detach().clone() for p in new_vars]
+    hf_model.fit(smiles_regression_dataset, nb_epoch=2, variables=new_vars)
+
+    subset_optimizer, _ = hf_model._optimizer_for_vars[tuple(new_vars)]
+    opt_param_ids = {
+        id(p)
+        for group in subset_optimizer.param_groups
+        for p in group['params']
+    }
+    assert opt_param_ids == {id(p) for p in new_vars}
+    assert any(not torch.allclose(b, p) for b, p in zip(before, new_vars))
+
+
+@pytest.mark.hf
+def test_load_from_hf_checkpoint_failure_preserves_state(
+        tmpdir, hf_tokenizer, smiles_regression_dataset):
+    from transformers.models.roberta import (RobertaConfig,
+                                             RobertaForSequenceClassification)
+
+    config = RobertaConfig(vocab_size=hf_tokenizer.vocab_size,
+                           hidden_size=16,
+                           num_hidden_layers=1,
+                           num_attention_heads=2,
+                           intermediate_size=32,
+                           problem_type='regression',
+                           num_labels=1)
+
+    hf_model = HuggingFaceModel(model=RobertaForSequenceClassification(config),
+                                tokenizer=hf_tokenizer,
+                                task='regression',
+                                learning_rate=1e-2,
+                                device=torch.device('cpu'))
+    old_vars = list(hf_model.model.classifier.parameters())
+    hf_model.fit(smiles_regression_dataset, nb_epoch=1)
+    hf_model.fit(smiles_regression_dataset, nb_epoch=1, variables=old_vars)
+
+    old_model = hf_model.model
+    old_model_class = hf_model.model_class
+    old_optimizer = hf_model._pytorch_optimizer
+    old_global_step = hf_model.get_global_step()
+    old_optimizer_for_vars = dict(hf_model._optimizer_for_vars)
+
+    empty_dir = os.path.join(tmpdir, 'empty_ckpt')
+    os.makedirs(empty_dir)
+    with pytest.raises((OSError, ValueError)):
+        hf_model.load_from_pretrained(empty_dir, from_hf_checkpoint=True)
+
+    assert hf_model.model is old_model
+    assert hf_model.model_class is old_model_class
+    assert hf_model._built is True
+    assert hf_model._pytorch_optimizer is old_optimizer
+    assert hf_model.get_global_step() == old_global_step
+    assert hf_model._optimizer_for_vars == old_optimizer_for_vars

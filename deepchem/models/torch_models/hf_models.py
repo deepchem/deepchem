@@ -246,34 +246,41 @@ class HuggingFaceModel(TorchModel):
             if self._code_revision is not None:
                 remote_code_kwargs['code_revision'] = self._code_revision
             if self.task == 'mlm':
-                self.model = AutoModelForMaskedLM.from_pretrained(
+                new_model = AutoModelForMaskedLM.from_pretrained(
                     model_dir,
                     trust_remote_code=True,
                     **remote_code_kwargs,
                     **self.config)
             elif self.task in ['mtr', 'regression', 'classification']:
-                self.model = AutoModelForSequenceClassification.from_pretrained(
+                new_model = AutoModelForSequenceClassification.from_pretrained(
                     model_dir,
                     trust_remote_code=True,
                     **remote_code_kwargs,
                     **self.config)
             elif self.task == "universal_segmentation":
-                self.model = AutoModelForUniversalSegmentation.from_pretrained(
+                new_model = AutoModelForUniversalSegmentation.from_pretrained(
                     model_dir,
                     trust_remote_code=True,
                     **remote_code_kwargs,
                     **self.config)
             elif self.task == 'causal_lm':
-                self.model = AutoModelForCausalLM.from_pretrained(
+                new_model = AutoModelForCausalLM.from_pretrained(
                     model_dir,
                     trust_remote_code=True,
                     **remote_code_kwargs,
                     **self.config)
             else:
-                self.model = AutoModel.from_pretrained(model_dir,
-                                                       trust_remote_code=True,
-                                                       **remote_code_kwargs,
-                                                       **self.config)
+                new_model = AutoModel.from_pretrained(model_dir,
+                                                      trust_remote_code=True,
+                                                      **remote_code_kwargs,
+                                                      **self.config)
+            self.model = new_model
+            self.model_class = new_model.__class__
+            self._built = False
+            self._optimizer_for_vars.clear()
+            for attr in ('_pytorch_optimizer', '_lr_schedule', '_global_step'):
+                if hasattr(self, attr):
+                    delattr(self, attr)
         elif not from_hf_checkpoint:
             checkpoints = sorted(self.get_checkpoints(model_dir))
             if len(checkpoints) == 0:
