@@ -381,12 +381,15 @@ class ModularTorchModel(TorchModel):
         """
         Restores the state of a ModularTorchModel from a checkpoint file.
 
-        If no checkpoint file is provided, it will use the latest checkpoint found in the model directory. If a list of component names is provided, only the state of those components will be restored.
+        If no checkpoint file is provided, it will use the latest checkpoint found in the model directory.
+        If a list of component names is provided, only the state of those components will be restored,
+        and the optimizer state and global step will not be restored.
 
         Parameters
         ----------
         components: Optional[List[str]]
-            A list of component names to restore. If None, all components will be restored.
+            A list of component names to restore. If None, all components as well as
+            the optimizer state and global step will be restored.
         checkpoint: Optional[str]
             The path to the checkpoint file. If None, the latest checkpoint in the model directory will
             be used.
@@ -399,13 +402,16 @@ class ModularTorchModel(TorchModel):
             if len(checkpoints) == 0:
                 raise ValueError('No checkpoint found')
             checkpoint = checkpoints[0]
-        data = torch.load(checkpoint)
+        data = torch.load(checkpoint, map_location=self.device)
         for name, state_dict in data.items():
             if name != 'model' and name in self.components.keys():
-                if components is None or name in components:
+                if (components is None or name in components) and hasattr(
+                        self.components[name], 'load_state_dict'):
                     self.components[name].load_state_dict(state_dict)
 
         self.build_model()
         self._ensure_built()
-        self._pytorch_optimizer.load_state_dict(data['optimizer_state_dict'])
-        self._global_step = data['global_step']
+        if components is None:
+            self._pytorch_optimizer.load_state_dict(
+                data['optimizer_state_dict'])
+            self._global_step = data['global_step']
