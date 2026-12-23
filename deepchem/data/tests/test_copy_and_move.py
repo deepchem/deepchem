@@ -55,3 +55,30 @@ def test_move():
         assert np.all(ids == dataset.ids)
         assert dataset.data_dir == os.path.join(tmpdirname,
                                                 os.path.basename(data_dir))
+
+
+import os
+import tempfile
+import pytest
+
+
+def test_move_warns_if_dir_not_empty():
+    X = np.random.rand(10, 5)
+    y = np.random.rand(10, 1)
+    dataset = dc.data.DiskDataset.from_numpy(X, y)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        with open(os.path.join(tmpdir, "existing.txt"), "w") as f:
+            f.write("data")
+        with pytest.warns(UserWarning, match="not empty"):
+            dataset.move(tmpdir)
+
+
+def test_copy_warns_if_dir_not_empty():
+    X = np.random.rand(10, 5)
+    y = np.random.rand(10, 1)
+    dataset = dc.data.DiskDataset.from_numpy(X, y)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        with open(os.path.join(tmpdir, "existing.txt"), "w") as f:
+            f.write("data")
+        with pytest.warns(UserWarning, match="not empty"):
+            dataset.copy(tmpdir)
