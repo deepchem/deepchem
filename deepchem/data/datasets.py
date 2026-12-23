@@ -1,6 +1,7 @@
 """
 Contains wrapper class for datasets.
 """
+
 import json
 import os
 import csv
@@ -10,6 +11,7 @@ import logging
 import tempfile
 import time
 import shutil
+import warnings
 import multiprocessing
 from multiprocessing.dummy import Pool
 from ast import literal_eval as make_tuple
@@ -1453,6 +1455,11 @@ class DiskDataset(Dataset):
         directory.
         """
         if delete_if_exists and os.path.isdir(new_data_dir):
+            if os.listdir(new_data_dir):
+                warnings.warn(
+                    f"Directory '{new_data_dir}' is not empty and will be overwritten.",
+                    UserWarning,
+                )
             shutil.rmtree(new_data_dir)
         shutil.move(self.data_dir, new_data_dir)
         if delete_if_exists:
@@ -1480,6 +1487,11 @@ class DiskDataset(Dataset):
         and `self.data_dir` will be deep copied into `new_data_dir`.
         """
         if os.path.isdir(new_data_dir):
+            if os.listdir(new_data_dir):
+                warnings.warn(
+                    f"Directory '{new_data_dir}' is not empty and will be overwritten.",
+                    UserWarning,
+                )
             shutil.rmtree(new_data_dir)
         shutil.copytree(self.data_dir, new_data_dir)
         return DiskDataset(new_data_dir)
