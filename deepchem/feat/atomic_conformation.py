@@ -126,6 +126,14 @@ class AtomicConformationFeaturizer(Featurizer):
     Otherwise, it is assumed to be a SMILES string.  RDKit is used to generate a
     3D conformation and to compute formal and partial charges.
 
+    The 3D conformation is generated using RDKit's ETKDGv3 algorithm. A
+    `random_seed` can be provided to control conformer generation.
+    When `random_seed=-1` (the default), RDKit's default stochastic seeding
+    behaviour is used and reproducibility is not enforced.  When
+    `random_seed` is a non-negative integer, the specified seed is used to
+    make conformer generation reproducible for the same input and a
+    compatible environment.
+
     Examples
     --------
     >>> import deepchem as dc
@@ -149,6 +157,33 @@ class AtomicConformationFeaturizer(Featurizer):
 
     """
 
+    def __init__(self, random_seed=-1):
+        """
+        Parameters
+        ----------
+        random_seed : int, optional, default=-1
+            Seed for RDKit's ETKDGv3 conformer generation.
+            - random_seed=-1: Use RDKit's default stochastic seeding
+              behaviour. Reproducibility is not enforced.
+            - random_seed>=0: Use the specified seed to make conformer
+              generation reproducible for the same input and a compatible
+              environment. RDKit supports seeds from 0 to 2**31 - 1.
+        """
+        if isinstance(random_seed, bool):
+            raise TypeError("random_seed must be an integer, not a boolean.")
+        if not isinstance(random_seed, int):
+            raise TypeError("random_seed must be an integer, got %s" %
+                            type(random_seed).__name__)
+        if random_seed < -1:
+            raise ValueError(
+                "random_seed must be -1 or a non-negative integer, got %d" %
+                random_seed)
+        if random_seed > 2**31 - 1:
+            raise ValueError(
+                "random_seed must not exceed RDKit's maximum seed of "
+                "2147483647, got %d" % random_seed)
+        self.random_seed = random_seed
+
     def _featurize(self, datapoint: str, **kwargs) -> AtomicConformation:
         """Calculate features for a single datapoint.
 
@@ -158,7 +193,7 @@ class AtomicConformationFeaturizer(Featurizer):
             This is expected to be either a filename or a SMILES string.
         """
         from rdkit import Chem
-        from rdkit.Chem import AllChem
+        from rdkit.Chem import AllChem, rdmolfiles, rdmolops
         if datapoint.endswith('.pdb'):
             mols = [Chem.MolFromPDBFile(datapoint, removeHs=False)]
         elif datapoint.endswith('.sdf'):
@@ -169,11 +204,14 @@ class AtomicConformationFeaturizer(Featurizer):
         else:
             mol = Chem.MolFromSmiles(datapoint)
             # SMILES is unique, so set a canonical order of atoms
-            new_order = Chem.rdmolfiles.CanonicalRankAtoms(mol)
-            mol = Chem.rdmolops.RenumberAtoms(mol, new_order)
+            new_order = rdmolfiles.CanonicalRankAtoms(mol)
+            mol = rdmolops.RenumberAtoms(mol, new_order)
             # Add hydrogens and generate a conformation.
             mol = Chem.AddHs(mol)
-            AllChem.EmbedMolecule(mol, AllChem.ETKDGv3())
+            params = AllChem.ETKDGv3()
+            if self.random_seed >= 0:
+                params.randomSeed = self.random_seed
+            AllChem.EmbedMolecule(mol, params)
             mols = [mol]
 
         # Record properties of the molecules.
