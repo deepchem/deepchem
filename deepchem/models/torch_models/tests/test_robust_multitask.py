@@ -34,6 +34,57 @@ def test_robust_multitask_construction():
 
 
 @pytest.mark.torch
+def test_robust_multitask_integer_bypass() -> None:
+    """An integer specifies one bypass layer of that width for each task."""
+    model = RobustMultitaskRegressor(n_tasks=2,
+                                     n_features=8,
+                                     layer_sizes=[16],
+                                     bypass_layer_sizes=8)
+    assert all(bypass[0].out_features == 8 for bypass in model.bypass_layers)
+    inputs = torch.zeros(3, 8, device=model.device)
+    assert model.model(inputs).shape == (3, 2, 1)
+
+
+@pytest.mark.torch
+@pytest.mark.parametrize("activation", ["ReLU", "relu"])
+def test_robust_multitask_activation_name(activation: str) -> None:
+    """Activation names select modules for both shared and bypass layers."""
+    model = RobustMultitaskRegressor(n_tasks=2,
+                                     n_features=8,
+                                     layer_sizes=[16],
+                                     activation_fns=activation)
+    assert isinstance(model.shared_layers[1], nn.ReLU)
+    assert isinstance(model.bypass_layers[0][1], nn.ReLU)
+
+
+@pytest.mark.torch
+@pytest.mark.parametrize("use_names", [False, True])
+def test_robust_multitask_classifier_activations(use_names: bool) -> None:
+    """The classifier uses the requested activations in layer order."""
+    model = RobustMultitaskClassifier(
+        n_tasks=2,
+        n_features=8,
+        layer_sizes=[16, 16],
+        activation_fns=["tanh", "Sigmoid"]
+        if use_names else [nn.Tanh(), nn.Sigmoid()])
+    assert isinstance(model.shared_layers[1], nn.Tanh)
+    assert isinstance(model.shared_layers[4], nn.Sigmoid)
+    assert isinstance(model.bypass_layers[0][1], nn.Tanh)
+
+
+@pytest.mark.torch
+def test_robust_multitask_classifier_activation_fallback(
+        caplog: pytest.LogCaptureFixture) -> None:
+    """Unsupported callables still warn and use the classifier's default."""
+    model = RobustMultitaskClassifier(n_tasks=2,
+                                      n_features=8,
+                                      layer_sizes=[16],
+                                      activation_fns=nn.functional.relu)
+    assert isinstance(model.shared_layers[1], nn.ReLU)
+    assert "Using default activation function" in caplog.text
+
+
+@pytest.mark.torch
 def test_robust_multitask_forward():
     n_tasks = n_tasks_tf
     n_features = n_features_tf
