@@ -89,10 +89,11 @@ class SmilesTokenizer(BertTokenizer):
             raise ValueError(
                 "Can't find a vocab file at path '{}'.".format(vocab_file))
         self.vocab = load_vocab(vocab_file)
-        self.highest_unused_index = max([
-            i for i, v in enumerate(self.vocab.keys())
-            if v.startswith("[unused")
-        ])
+        self.highest_unused_index = max(
+            (i for i, v in enumerate(self.vocab.keys())
+             if v.startswith("[unused")),
+            default=0,
+        )
         self.ids_to_tokens = collections.OrderedDict([
             (ids, tok) for tok, ids in self.vocab.items()
         ])
