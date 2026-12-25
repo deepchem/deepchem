@@ -68,7 +68,8 @@ def write_gnina_conf(protein_filename: str,
     GNINA accepts a configuration file which provides options
     under which GNINA is invoked. This utility function writes a
     configuration file which directs GNINA to perform docking
-    under the provided options.
+    under the provided options. The ligand file is also used as the
+    ``autobox_ligand`` for defining the search box.
 
     Parameters
     ----------
@@ -92,7 +93,7 @@ def write_gnina_conf(protein_filename: str,
         f.write("receptor = %s\n" % protein_filename)
         f.write("ligand = %s\n\n" % ligand_filename)
 
-        f.write("autobox_ligand = %s\n\n" % protein_filename)
+        f.write("autobox_ligand = %s\n\n" % ligand_filename)
 
         if exhaustiveness is not None:
             f.write("exhaustiveness = %d\n" % exhaustiveness)
