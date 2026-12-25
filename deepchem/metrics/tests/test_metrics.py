@@ -16,6 +16,23 @@ def test_kappa_score():
     np.testing.assert_almost_equal(kappa, expected_kappa)
 
 
+def test_binary_precision():
+    """Two of the three predicted positives are correct."""
+    metric = dc.metrics.Metric(dc.metrics.precision_score)
+    y_true = [0, 1, 1, 0]
+    y_pred = [0.1, 0.8, 0.9, 0.6]
+    assert metric.compute_metric(y_true, y_pred) == 2 / 3
+
+
+def test_multiclass_precision():
+    """Class precisions are 1, 1/2 and 1, respectively."""
+    metric = dc.metrics.Metric(dc.metrics.precision_score)
+    y_true = [0, 1, 2, 2]
+    y_pred = np.eye(3)[[0, 1, 1, 2]]
+    score = metric.compute_metric(y_true, y_pred, n_classes=3, average="macro")
+    np.testing.assert_allclose(score, 5 / 6)
+
+
 def test_one_sample():
     """Test that the metrics won't raise error even in an extreme condition
     where there is only one sample with w > 0.
