@@ -2,6 +2,7 @@
 Test Autodock Vina Utility Functions.
 """
 import os
+import tempfile
 import numpy as np
 import unittest
 from deepchem.utils import docking_utils
@@ -28,13 +29,25 @@ class TestVinaUtils(unittest.TestCase):
             assert np.count_nonzero(xyz) > 0
 
     def test_write_gnina_conf(self):
-        docking_utils.write_gnina_conf(
-            'protein.pdb',
-            'ligand.sdf',
-            'conf.txt',
-        )
-        assert os.path.exists('conf.txt')
-        os.remove('conf.txt')
+        with tempfile.TemporaryDirectory() as temp_dir:
+            conf_file = os.path.join(temp_dir, 'conf.txt')
+            docking_utils.write_gnina_conf(
+                'protein.pdb',
+                'ligand.sdf',
+                conf_file,
+                num_modes=4,
+                exhaustiveness=8,
+            )
+            assert os.path.exists(conf_file)
+            with open(conf_file, 'r') as f:
+                lines = [line.strip() for line in f if line.strip()]
+            assert lines == [
+                'receptor = protein.pdb',
+                'ligand = ligand.sdf',
+                'autobox_ligand = ligand.sdf',
+                'exhaustiveness = 8',
+                'num_modes = 4',
+            ]
 
     def test_read_gnina_log(self):
         log_file = os.path.join(self.current_dir, 'assets', 'gnina_log.txt')
