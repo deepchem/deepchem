@@ -539,14 +539,12 @@ class Metric(object):
                 # behavior
                 if self.metric.__name__ in [
                         "matthews_corrcoef", "cohen_kappa_score", "kappa_score",
-                        "balanced_accuracy_score", "recall_score",
-                        "jaccard_score", "jaccard_index", "pixel_error",
-                        "f1_score"
+                        "balanced_accuracy_score", "precision_score",
+                        "recall_score", "jaccard_score", "jaccard_index",
+                        "pixel_error", "f1_score"
                 ]:
                     classification_handling_mode = "threshold"
-                elif self.metric.__name__ in [
-                        "accuracy_score", "precision_score", "bedroc_score"
-                ]:
+                elif self.metric.__name__ in ["accuracy_score", "bedroc_score"]:
                     classification_handling_mode = "threshold-one-hot"
                 elif self.metric.__name__ in [
                         "roc_auc_score", "prc_auc_score",
