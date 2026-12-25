@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import logging
-from typing import List, Tuple, Callable, Literal, Union
+from typing import List, Tuple, Literal, Union
 from typing import Sequence as SequenceCollection
 from deepchem.utils.typing import OneOrMany, ActivationFn
 from deepchem.models.torch_models.torch_model import TorchModel
@@ -18,7 +18,7 @@ class RobustMultitask(nn.Module):
 
     The key idea of this model is to have bypass layers that feed
     directly from features to task output. This might provide some
-    flexibility toroute around challenges in multitasking with
+    flexibility to route around challenges in multitasking with
     destructive interference.
 
     References
@@ -41,7 +41,7 @@ class RobustMultitask(nn.Module):
                  activation_fns: OneOrMany[ActivationFn] = nn.ReLU(),
                  dropouts: OneOrMany[float] = 0.5,
                  n_classes: int = 2,
-                 bypass_layer_sizes: SequenceCollection[int] = [100],
+                 bypass_layer_sizes: OneOrMany[int] = [100],
                  bypass_weight_init_stddevs: OneOrMany[float] = [.02],
                  bypass_bias_init_consts: OneOrMany[float] = [1.0],
                  bypass_dropouts: OneOrMany[float] = [0.5],
@@ -59,7 +59,7 @@ class RobustMultitask(nn.Module):
         self.weight_decay_penalty_type: Literal[
             'l1', 'l2'] = weight_decay_penalty_type
         n_layers: int = len(layer_sizes)
-        n_bypass_layers: int = len(bypass_layer_sizes)
+        n_bypass_layers: int = len(self.bypass_layer_sizes)
 
         if not isinstance(weight_init_stddevs, SequenceCollection):
             weight_init_stddevs = [weight_init_stddevs] * n_layers
@@ -80,16 +80,15 @@ class RobustMultitask(nn.Module):
                 str) or not isinstance(activation_fns, SequenceCollection):
             activation_fns = [activation_fns] * n_layers
 
-        self.activation_fns: SequenceCollection[ActivationFn] = [
-            self._get_activation_class(f) for f in activation_fns
+        self.activation_fns: SequenceCollection[nn.Module] = [
+            self._get_activation(f) for f in activation_fns
         ]
         self.weight_init_stddevs: SequenceCollection[
             float] = weight_init_stddevs
         self.bias_init_consts: SequenceCollection[float] = bias_init_consts
         self.dropouts: SequenceCollection[float] = dropouts
-        self.bypass_activation_fns: SequenceCollection[ActivationFn] = [
-            self.activation_fns[0]
-        ] * n_bypass_layers
+        self.bypass_activation_fns: SequenceCollection[
+            nn.Module] = [self.activation_fns[0]] * n_bypass_layers
         self.bypass_weight_init_stddevs: SequenceCollection[
             float] = bypass_weight_init_stddevs
         self.bypass_bias_init_consts: SequenceCollection[
@@ -104,7 +103,7 @@ class RobustMultitask(nn.Module):
 
         # Add task-specific bypass layers
         self.bypass_layers: nn.ModuleList = nn.ModuleList([
-            self._build_layers(n_features, bypass_layer_sizes,
+            self._build_layers(n_features, self.bypass_layer_sizes,
                                self.bypass_activation_fns, bypass_dropouts,
                                self.bypass_weight_init_stddevs,
                                self.bypass_bias_init_consts)
@@ -113,7 +112,7 @@ class RobustMultitask(nn.Module):
 
         # Output layers for each task
         self.output_layers: nn.ModuleList = nn.ModuleList([
-            nn.Linear(layer_sizes[-1] + bypass_layer_sizes[-1], n_classes)
+            nn.Linear(layer_sizes[-1] + self.bypass_layer_sizes[-1], n_classes)
             for _ in range(n_tasks)
         ])
 
@@ -234,27 +233,29 @@ class RobustMultitask(nn.Module):
 
         return self.weight_decay_penalty * reg_loss
 
-    def _get_activation_class(self, activation_name: ActivationFn) -> Callable:
-        """Get the activation class from the name of the activation function.
+    def _get_activation(self, activation: ActivationFn) -> nn.Module:
+        """Resolve an activation for use in a PyTorch sequential layer.
 
         Parameters
         ----------
-        activation_name: str
-            The name of the activation function.
+        activation: str or torch.nn.Module
+            An activation module or the case-insensitive name of an activation
+            that can be constructed without arguments.
 
         Returns
         -------
-        Callable
-            The activation function class.
+        torch.nn.Module
+            The supplied module or a new instance of the named activation.
         """
-        if isinstance(activation_name, str):
-            return getattr(nn, activation_name)
-        elif isinstance(activation_name, nn.Module):
-            return activation_name
-        else:
-            raise ValueError(
-                f"Invalid activation function: {activation_name}. Only activations of type torch.nn.Module (torch.nn.functional activations are not supported yet!!)"
-            )
+        if isinstance(activation, nn.Module):
+            return activation
+        if isinstance(activation, str):
+            for name in nn.modules.activation.__all__:
+                if name.lower() == activation.lower():
+                    return getattr(nn, name)()
+        raise ValueError(
+            f"Invalid activation function: {activation}. Expected a torch.nn.Module or an activation name."
+        )
 
 
 class RobustMultitaskClassifier(TorchModel):
@@ -262,7 +263,7 @@ class RobustMultitaskClassifier(TorchModel):
     Implements a neural network for robust multitasking.
     The key idea of this model is to have bypass layers that feed
     directly from features to task output. This might provide some
-    flexibility toroute around challenges in multitasking with
+    flexibility to route around challenges in multitasking with
     destructive interference.
     References
     ----------
@@ -281,7 +282,7 @@ class RobustMultitaskClassifier(TorchModel):
                  dropouts: OneOrMany[float] = 0.5,
                  activation_fns: OneOrMany[ActivationFn] = nn.ReLU(),
                  n_classes: int = 2,
-                 bypass_layer_sizes: SequenceCollection[int] = [100],
+                 bypass_layer_sizes: OneOrMany[int] = [100],
                  bypass_weight_init_stddevs: OneOrMany[float] = [0.02],
                  bypass_bias_init_consts: OneOrMany[float] = [1.0],
                  bypass_dropouts: OneOrMany[float] = [0.5],
@@ -299,7 +300,7 @@ class RobustMultitaskClassifier(TorchModel):
             the standard deviation of the distribution to use for weight initialization of each layer.  The length
             of this list should equal len(layer_sizes).  Alternatively this may be a single value instead of a list,
             in which case the same value is used for every layer.
-        bias_init_consts: list or loat
+        bias_init_consts: list or float
             the value to initialize the biases in each layer to.  The length of this list should equal len(layer_sizes).
             Alternatively this may be a single value instead of a list, in which case the same value is used for every layer.
         weight_decay_penalty: float
@@ -307,16 +308,17 @@ class RobustMultitaskClassifier(TorchModel):
         weight_decay_penalty_type: str
             the type of penalty to use for weight decay, either 'l1' or 'l2'
         dropouts: list or float
-            the dropout probablity to use for each layer.  The length of this list should equal len(layer_sizes).
+            the dropout probability to use for each layer.  The length of this list should equal len(layer_sizes).
             Alternatively this may be a single value instead of a list, in which case the same value is used for every layer.
-        activation_fns: list or object
-            the Tensorflow activation function to apply to each layer.  The length of this list should equal
-            len(layer_sizes).  Alternatively this may be a single value instead of a list, in which case the
-            same value is used for every layer.
+        activation_fns: str, torch.nn.Module or sequence
+            A PyTorch activation module or case-insensitive name (e.g. "ReLU")
+            for all shared layers, or one per layer in layer_sizes. Pass a
+            module instance for activations that require constructor arguments.
+            Bypass layers use the first activation.
         n_classes: int
             the number of classes
-        bypass_layer_sizes: list
-            the size of each dense layer in the bypass network. The length of this list determines the number of bypass layers.
+        bypass_layer_sizes: int or sequence of int
+            The width of a single bypass layer or the widths of successive bypass layers.
         bypass_weight_init_stddevs: list or float
             the standard deviation of the distribution to use for weight initialization of bypass layers.
             same requirements as weight_init_stddevs
@@ -324,12 +326,18 @@ class RobustMultitaskClassifier(TorchModel):
             the value to initialize the biases in bypass layers
             same requirements as bias_init_consts
         bypass_dropouts: list or float
-            the dropout probablity to use for bypass layers.
+            the dropout probability to use for bypass layers.
             same requirements as dropouts
         """
-        if not isinstance(activation_fns, nn.Module):
+        # Only the classifier historically falls back to ReLU for unsupported callables.
+        valid_activations = isinstance(activation_fns, (nn.Module, str))
+        if not valid_activations and isinstance(activation_fns,
+                                                SequenceCollection):
+            valid_activations = bool(activation_fns) and all(
+                isinstance(fn, (nn.Module, str)) for fn in activation_fns)
+        if not valid_activations:
             logger.warning(
-                "Warning: Activation functions should be of type nn.Module. Using default activation function: ReLU."
+                "Expected activation modules or names. Using default activation function: ReLU."
             )
             activation_fns = nn.ReLU()
 
@@ -418,7 +426,7 @@ class RobustMultitaskRegressor(TorchModel):
 
     The key idea of this model is to have bypass layers that feed
     directly from features to task output. This might provide some
-    flexibility toroute around challenges in multitasking with
+    flexibility to route around challenges in multitasking with
     destructive interference.
 
     References
@@ -439,7 +447,7 @@ class RobustMultitaskRegressor(TorchModel):
                  weight_decay_penalty_type: str = "l2",
                  dropouts: OneOrMany[float] = 0.5,
                  activation_fns: OneOrMany[ActivationFn] = nn.ReLU(),
-                 bypass_layer_sizes=[100],
+                 bypass_layer_sizes: OneOrMany[int] = [100],
                  bypass_weight_init_stddevs=[.02],
                  bypass_bias_init_consts=[1.0],
                  bypass_dropouts=[0.5],
