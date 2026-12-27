@@ -251,19 +251,19 @@ If one also wants to build the tensorflow environment, add this
 
 .. code-block:: bash
 
-    pip install -e .[tensorflow]
+    pip install -e ".[tensorflow]"
 
 If one also wants to build the Pytorch environment, add this
 
 .. code-block:: bash
 
-    pip install -e .[torch]
+    pip install -e ".[torch]"
 
 If one also wants to build the Jax environment, add this
 
 .. code-block:: bash
 
-    pip install -e .[jax]
+    pip install -e ".[jax]"
 
 DeepChem has soft requirements, which can be installed on the fly during development inside the environment 
 but if you want to install all the soft-dependencies at once, then take a look at 
