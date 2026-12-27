@@ -3,6 +3,7 @@ Feature calculations.
 """
 import inspect
 import logging
+import sys
 import numpy as np
 from typing import Any, Dict, Iterable, Optional, Tuple, Union, cast
 
@@ -318,6 +319,10 @@ molecule.
                     i, mol)
                 logger.warning("Exception message: {}".format(e))
                 features.append(np.array([]))
+        pyg_data = sys.modules.get('torch_geometric.data')
+        if pyg_data is not None and hasattr(pyg_data, 'Data'):
+            if any(isinstance(f, pyg_data.Data) for f in features):
+                return np.asarray(features, dtype=object)
         try:
             return np.asarray(features)
         except ValueError as e:
