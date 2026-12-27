@@ -378,12 +378,11 @@ class RandomSplitter(Splitter):
             Each indices is a numpy array.
         """
         np.testing.assert_almost_equal(frac_train + frac_valid + frac_test, 1.)
-        if seed is not None:
-            np.random.seed(seed)
+        rng = np.random if seed is None else np.random.RandomState(seed)
         num_datapoints = len(dataset)
         train_cutoff = int(frac_train * num_datapoints)
         valid_cutoff = int((frac_train + frac_valid) * num_datapoints)
-        shuffled = np.random.permutation(range(num_datapoints))
+        shuffled = rng.permutation(range(num_datapoints))
         return (shuffled[:train_cutoff], shuffled[train_cutoff:valid_cutoff],
                 shuffled[valid_cutoff:])
 
@@ -471,8 +470,7 @@ class RandomGroupSplitter(Splitter):
         assert len(self.groups) == dataset.X.shape[0]
         np.testing.assert_almost_equal(frac_train + frac_valid + frac_test, 1.)
 
-        if seed is not None:
-            np.random.seed(seed)
+        rng = np.random if seed is None else np.random.RandomState(seed)
 
         # dict is needed in case groups aren't strictly flattened or
         # hashed by something non-integer like
@@ -487,7 +485,7 @@ class RandomGroupSplitter(Splitter):
         num_groups = len(group_idxs)
         train_cutoff = int(frac_train * num_groups)
         valid_cutoff = int((frac_train + frac_valid) * num_groups)
-        shuffled_group_idxs = np.random.permutation(range(num_groups))
+        shuffled_group_idxs = rng.permutation(range(num_groups))
 
         train_groups = shuffled_group_idxs[:train_cutoff]
         valid_groups = shuffled_group_idxs[train_cutoff:valid_cutoff]
@@ -570,14 +568,13 @@ class RandomStratifiedSplitter(Splitter):
             raise ValueError(
                 'RandomStratifiedSplitter cannot be applied when y has more than two dimensions'
             )
-        if seed is not None:
-            np.random.seed(seed)
+        rng = np.random if seed is None else np.random.RandomState(seed)
 
         # Figure out how many positive samples we want for each task in each dataset.
 
         n_tasks = y_present.shape[1]
         indices_for_task = [
-            np.random.permutation(np.nonzero(y_present[:, i])[0])
+            rng.permutation(np.nonzero(y_present[:, i])[0])
             for i in range(n_tasks)
         ]
         count_for_task = np.array([len(x) for x in indices_for_task])
@@ -625,7 +622,7 @@ class RandomStratifiedSplitter(Splitter):
             for f in (frac_train, frac_valid, frac_test)
         ]
         s = 0
-        for i in np.random.permutation(range(n_samples)):
+        for i in rng.permutation(range(n_samples)):
             if i not in assigned:
                 while s < 2 and len(set_inds[s]) >= set_size[s]:
                     s += 1
@@ -749,8 +746,7 @@ class SingletaskStratifiedSplitter(Splitter):
         np.testing.assert_equal(
             10 * frac_train + 10 * frac_valid + 10 * frac_test, 10.)
 
-        if seed is not None:
-            np.random.seed(seed)
+        rng = np.random if seed is None else np.random.RandomState(seed)
 
         y_s = dataset.y[:, self.task_number]
         sortidx = np.argsort(y_s)
@@ -765,7 +761,7 @@ class SingletaskStratifiedSplitter(Splitter):
 
         while sortidx.shape[0] >= split_cd:
             sortidx_split, sortidx = np.split(sortidx, [split_cd])
-            shuffled = np.random.permutation(range(split_cd))
+            shuffled = rng.permutation(range(split_cd))
             train_idx = np.hstack(
                 [train_idx, sortidx_split[shuffled[:train_cutoff]]])
             valid_idx = np.hstack(

@@ -75,6 +75,26 @@ class TestSplitter(unittest.TestCase):
     Test some basic splitters.
     """
 
+    def test_seeded_splits_preserve_numpy_random_state(self):
+        """A split seed should not change unrelated random draws."""
+        dataset = NumpyDataset(X=np.arange(20), y=np.arange(20)[:, None] % 2)
+        splitters = [
+            dc.splits.RandomSplitter(),
+            dc.splits.RandomGroupSplitter(np.arange(20) // 2),
+            dc.splits.RandomStratifiedSplitter(),
+            dc.splits.SingletaskStratifiedSplitter(),
+        ]
+        self.addCleanup(np.random.set_state, np.random.get_state())
+        for splitter in splitters:
+            with self.subTest(splitter=type(splitter).__name__):
+                np.random.seed(17)
+                first = splitter.split(dataset, seed=0)
+                np.testing.assert_array_equal(np.random.rand(5),
+                                              np.random.RandomState(17).rand(5))
+                second = splitter.split(dataset, seed=0)
+                for left, right in zip(first, second):
+                    np.testing.assert_array_equal(left, right)
+
     def test_random_group_split(self):
         solubility_dataset = load_solubility_data()
 
