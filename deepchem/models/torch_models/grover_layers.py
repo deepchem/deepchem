@@ -30,7 +30,7 @@ class GroverEmbedding(nn.Module):
         The message passing is undirected or not
     num_mt_block: int
         the number of message passing blocks.
-    num_head: int
+    num_heads: int
         the number of attention heads.
     """
 
@@ -715,7 +715,7 @@ class GroverTransEncoder(nn.Module):
         the activation function
     num_mt_block: int
         the number of mt block.
-    num_head: int
+    num_heads: int
         the number of attention AttentionHead.
     bias: bool
         enable bias term in all linear layers.
