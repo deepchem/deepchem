@@ -22,6 +22,13 @@ def test_one_hot():
     assert np.array_equal(y, yp)
 
 
+def test_one_hot_column_vector():
+    """Encode one class per row for a column vector of labels."""
+    y = np.array([[0], [1], [0]])
+    expected = np.array([[1, 0], [0, 1], [1, 0]])
+    np.testing.assert_array_equal(to_one_hot(y), expected)
+
+
 def test_handle_classification_mode_direct():
     """Test proper thresholding."""
     y = np.random.rand(10, 2)
