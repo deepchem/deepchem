@@ -50,9 +50,10 @@ class Featurizer(object):
                 logger.info("Featurizing datapoint %i" % i)
             try:
                 features.append(self._featurize(point, **kwargs))
-            except:
+            except Exception as e:
                 logger.warning(
-                    "Failed to featurize datapoint %d. Appending empty array")
+                    "Failed to featurize datapoint %d. Appending empty array. "
+                    "Error: %s", i, e)
                 features.append(np.array([]))
 
         return np.asarray(features)
