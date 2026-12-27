@@ -1,8 +1,10 @@
 from deepchem.feat.base_classes import MolecularFeaturizer
 from deepchem.feat import MolGraphConvFeaturizer
 from rdkit import Chem
+import logging
 import unittest
 import numpy as np
+import pytest
 
 
 class DummyTestClass(MolecularFeaturizer):
@@ -127,3 +129,33 @@ class TestUpdatedMolecularFeaturizer(unittest.TestCase):
         # for "C1=CC=CN=C1" original bond index is not equal to canonical bond index
         assert not (self.bond_index == self.canonical_bond_index).all()
         assert (graph_feat[0].edge_index == self.canonical_bond_index).all()
+
+
+@pytest.mark.torch
+def test_pyg_data_featurize_no_warning(caplog):
+    """
+    Test that returning torch_geometric.data.Data objects with varying sizes
+    returns an object-dtype NumPy array without logging any warning.
+    """
+    torch = pytest.importorskip("torch")
+    pyg_data = pytest.importorskip("torch_geometric.data")
+    Data = pyg_data.Data
+
+    class DummyPyGFeaturizer(MolecularFeaturizer):
+
+        def _featurize(self, datapoint, **kwargs):
+            num_atoms = datapoint.GetNumAtoms()
+            x = torch.zeros((num_atoms, 1), dtype=torch.float)
+            edge_index = get_edge_index(datapoint)
+            edge_index = torch.tensor(edge_index, dtype=torch.long)
+            return Data(x=x, edge_index=edge_index)
+
+    featurizer = DummyPyGFeaturizer()
+    with caplog.at_level(logging.WARNING):
+        features = featurizer.featurize(["CC", "CCC"])
+
+    assert isinstance(features, np.ndarray)
+    assert features.dtype == object
+    assert len(features) == 2
+    assert all(isinstance(f, Data) for f in features)
+    assert not any(r.levelno >= logging.WARNING for r in caplog.records)
