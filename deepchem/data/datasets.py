@@ -780,11 +780,10 @@ class NumpyDataset(Dataset):
             Number of learning tasks.
         """
         n_samples = np.shape(X)[0]
-        if n_samples > 0:
-            if y is None:
-                # Set labels to be zero, with zero weights
-                y = np.zeros((n_samples, n_tasks), np.float32)
-                w = np.zeros((n_samples, 1), np.float32)
+        if y is None:
+            # Set labels to be zero, with zero weights
+            y = np.zeros((n_samples, n_tasks), np.float32)
+            w = np.zeros((n_samples, 1), np.float32)
         if ids is None:
             ids = np.arange(n_samples)
         if not isinstance(X, np.ndarray):
