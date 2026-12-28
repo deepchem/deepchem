@@ -326,7 +326,9 @@ class LSTMGenerator(TorchModel):
             if len(checkpoints) == 0:
                 raise ValueError('No checkpoint found')
             checkpoint = checkpoints[0]
-        data = torch.load(checkpoint, map_location=self.device)
+        data = torch.load(checkpoint,
+                          map_location=self.device,
+                          weights_only=True)
         self.model = LSTMNeuralNet(self.tokenizer.vocab_size,
                                    self.embedding_dim, self.hidden_dim,
                                    self.num_layers)

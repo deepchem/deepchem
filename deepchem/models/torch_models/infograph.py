@@ -488,7 +488,9 @@ class InfoGraphModel(ModularTorchModel):
             if len(checkpoints) == 0:
                 raise ValueError('No checkpoint found')
             checkpoint = checkpoints[0]
-        data = torch.load(checkpoint, map_location=map_location)
+        data = torch.load(checkpoint,
+                          map_location=map_location,
+                          weights_only=True)
         for name, state_dict in data.items():
             if name != 'model' and name in self.components.keys():
                 self.components[name].load_state_dict(state_dict)

@@ -280,7 +280,9 @@ class HuggingFaceModel(TorchModel):
                 raise ValueError('No checkpoint found')
             else:
                 checkpoint = checkpoints[0]
-                data = torch.load(checkpoint, map_location=self.device)
+                data = torch.load(checkpoint,
+                                  map_location=self.device,
+                                  weights_only=True)
                 # Delete keys of output projection layer (last layer) as the number of
                 # tasks (projections) in pretrain model and the current model
                 # might vary.
