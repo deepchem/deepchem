@@ -144,6 +144,68 @@ def test_Smiles2VecModel_classification():
     assert scores['mean-roc_auc_score'] >= 0.9
 
 
+@pytest.fixture
+def classification_example(request):
+    n_classes = request.param
+    X = np.array([[1, 2, 1, 0], [2, 1, 2, 0]], dtype=np.int64)
+    labels = np.array([[0, 1], [1, n_classes - 1]])
+    y = np.eye(n_classes, dtype=np.float32)[labels]
+    w = np.ones((2, 2), dtype=np.float32)
+    dataset = dc.data.NumpyDataset(X, y, w)
+    model = Smiles2VecModel(char_to_idx={
+        '_': 0,
+        'C': 1,
+        'O': 2
+    },
+                            max_seq_len=4,
+                            n_tasks=2,
+                            n_classes=n_classes,
+                            embedding_dim=4,
+                            filters=4,
+                            rnn_sizes=[4, 4],
+                            mode='classification',
+                            batch_size=2,
+                            device=torch.device('cpu'))
+    # Deterministic logits outside [0, 1], independent of random initialization.
+    with torch.no_grad():
+        model.model.fc.weight.zero_()
+        model.model.fc.bias.copy_(torch.linspace(-2, 2, 2 * n_classes))
+    return model, dataset
+
+
+@pytest.mark.torch
+@pytest.mark.parametrize('classification_example', [2, 3], indirect=True)
+def test_Smiles2VecModel_predict_probabilities(classification_example):
+    model, dataset = classification_example
+    with torch.no_grad():
+        logits, probabilities = model.model(torch.from_numpy(dataset.X))
+        expected = (logits.sigmoid()
+                    if model.n_classes == 2 else logits.softmax(dim=-1))
+    # Preserve the direct nn.Module output order.
+    torch.testing.assert_close(probabilities, expected)
+    np.testing.assert_allclose(model.predict(dataset), expected.numpy())
+    if model.n_classes > 2:
+        np.testing.assert_allclose(model.predict(dataset).sum(axis=-1), 1.0)
+
+
+@pytest.mark.torch
+@pytest.mark.parametrize('classification_example', [2, 3], indirect=True)
+def test_Smiles2VecModel_training_loss_uses_logits(classification_example):
+    model, dataset = classification_example
+    with torch.no_grad():
+        logits, _ = model.model(torch.from_numpy(dataset.X))
+        labels = torch.from_numpy(dataset.y)
+        if model.n_classes == 2:
+            expected = F.binary_cross_entropy_with_logits(logits, labels)
+        else:
+            expected = -(labels * logits.log_softmax(dim=-1)).sum(dim=-1).mean()
+    actual = model.fit_on_batch(dataset.X,
+                                dataset.y,
+                                dataset.w,
+                                checkpoint=False)
+    assert actual == pytest.approx(expected.item())
+
+
 @pytest.mark.torch
 def test_Smiles2VecModel_reload():
     from deepchem.models.torch_models import Smiles2VecModel
