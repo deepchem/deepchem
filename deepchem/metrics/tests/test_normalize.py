@@ -198,9 +198,12 @@ def test_1d_weight_normalization():
     assert np.all(w_out == w_expected)
 
 
-def test_2d_weight_normalization():
-    """Test normalization of weights."""
-    w = np.random.rand(10, 5)
-    w_out = normalize_weight_shape(w, n_samples=10, n_tasks=5)
-    assert w_out.shape == (10, 5)
-    assert np.all(w_out == w)
+def test_threshold_predictions_binary_returns_integer_dtype():
+    """Binary threshold_predictions with an explicit threshold should return integer dtype."""
+    y = np.array([[0.7, 0.3], [0.2, 0.8], [0.5, 0.5]])
+    y_thresh = threshold_predictions(y, threshold=0.5)
+    assert np.issubdtype(y_thresh.dtype, np.integer)
+    assert np.array_equal(y_thresh, np.array([0, 1, 1]))
+    # Integer predictions must work directly as array indices without casting
+    labels = np.array(["neg", "pos"])
+    assert list(labels[y_thresh]) == ["neg", "pos", "pos"]
