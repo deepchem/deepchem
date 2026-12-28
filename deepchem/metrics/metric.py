@@ -204,7 +204,8 @@ def normalize_prediction_shape(y: np.ndarray,
         If `mode=="classification"`, `y` is an array of shape `(N,)` or
         `(N, n_tasks)` or `(N, n_tasks, n_classes)`. If
         `mode=="regression"`, `y` is an array of shape `(N,)` or `(N,
-        n_tasks)`or `(N, n_tasks, 1)`.
+        n_tasks)` or `(N, n_tasks, 1)`. A one-dimensional array is valid
+        only for a single task.
     mode: str, default None
         If `mode` is "classification" or "regression", attempts to apply
         data transformations.
@@ -229,6 +230,8 @@ def normalize_prediction_shape(y: np.ndarray,
         raise ValueError("n_classes must be specified")
     if not isinstance(y, np.ndarray):
         raise ValueError("y must be a np.ndarray")
+    if y.ndim == 1 and n_tasks != 1:
+        raise ValueError("n_tasks must equal 1 for a 1D set of predictions.")
     # Handle n_classes/n_task shape ambiguity
     if mode == "classification" and len(y.shape) == 2:
         if n_classes == y.shape[1] and n_tasks != 1 and n_classes != n_tasks:
