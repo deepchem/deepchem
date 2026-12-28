@@ -150,7 +150,14 @@ class Smiles2Vec(nn.Module):
             self.output_activation = None
 
     def forward(self, smiles_seqs: List):
-        """Build the model."""
+        """Build the model.
+
+        Returns
+        -------
+        torch.Tensor or tuple of torch.Tensor
+            Regression predictions, or (logits, probabilities) for
+            classification.
+        """
 
         rnn_input = self.embedding(smiles_seqs)
 
@@ -317,7 +324,8 @@ class Smiles2VecModel(TorchModel):
             else:
                 loss = SoftmaxCrossEntropy()
 
-            output_types = ['prediction', 'loss']
+            # Smiles2Vec returns logits before probabilities.
+            output_types = ['loss', 'prediction']
 
         else:
             loss = L2Loss()
