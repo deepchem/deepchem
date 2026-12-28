@@ -1,6 +1,7 @@
 """Test normalization of input."""
 
 import numpy as np
+import pytest
 
 import deepchem as dc
 from deepchem.metrics import to_one_hot
@@ -9,6 +10,16 @@ from deepchem.metrics import threshold_predictions
 from deepchem.metrics import handle_classification_mode
 from deepchem.metrics import normalize_prediction_shape
 from deepchem.metrics import normalize_weight_shape
+
+
+@pytest.mark.parametrize("mode", ["classification", "regression"])
+def test_reject_1d_multitask_predictions(mode):
+    """One prediction per sample cannot represent two tasks."""
+    with pytest.raises(ValueError, match="n_tasks"):
+        normalize_prediction_shape(np.array([0, 1, 0]),
+                                   mode,
+                                   n_tasks=2,
+                                   n_classes=2)
 
 
 def test_one_hot():
