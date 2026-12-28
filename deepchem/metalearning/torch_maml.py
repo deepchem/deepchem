@@ -260,7 +260,9 @@ class MAML(object):
         if len(last_checkpoint) == 0:
             raise ValueError('No checkpoint found')
         last_checkpoint = last_checkpoint[0]
-        data: Any = torch.load(last_checkpoint, map_location=self.device)
+        data: Any = torch.load(last_checkpoint,
+                               map_location=self.device,
+                               weights_only=True)
         self.learner.__dict__ = data['model_state_dict']
         self.learning_rate = data['learning_rate']
         self._pytorch_optimizer.load_state_dict(data['optimizer_state_dict'])

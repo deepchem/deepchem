@@ -457,7 +457,9 @@ class PPO(object):
         if last_checkpoint is None:
             raise ValueError('No checkpoint found')
         last_checkpoint = last_checkpoint[0]
-        data: Any = torch.load(last_checkpoint, map_location=self.device)
+        data: Any = torch.load(last_checkpoint,
+                               map_location=self.device,
+                               weights_only=True)
         self._model.model.load_state_dict(data['model_state_dict'],
                                           strict=strict)
         self._model._pytorch_optimizer.load_state_dict(

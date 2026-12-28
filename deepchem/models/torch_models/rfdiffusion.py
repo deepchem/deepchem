@@ -573,7 +573,9 @@ class RFDiffusionModel(TorchModel):
         if max_checkpoints_to_keep == 0:
             return
         checkpoint = sorted(self.get_checkpoints(model_dir))[0]
-        data = torch.load(checkpoint, map_location=self.device)
+        data = torch.load(checkpoint,
+                          map_location=self.device,
+                          weights_only=True)
         data['rf_diffusion_train_mean'] = (None if self._train_mean is None else
                                            self._train_mean.tolist())
         data['rf_diffusion_train_std'] = self._train_std
@@ -620,7 +622,9 @@ class RFDiffusionModel(TorchModel):
         super().restore(checkpoint=checkpoint,
                         model_dir=model_dir,
                         strict=strict)
-        data = torch.load(checkpoint, map_location=self.device)
+        data = torch.load(checkpoint,
+                          map_location=self.device,
+                          weights_only=True)
         train_mean = data.get('rf_diffusion_train_mean')
         self._train_mean = (None if train_mean is None else np.asarray(
             train_mean, dtype=np.float32))

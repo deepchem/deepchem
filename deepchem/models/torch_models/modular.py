@@ -399,7 +399,7 @@ class ModularTorchModel(TorchModel):
             if len(checkpoints) == 0:
                 raise ValueError('No checkpoint found')
             checkpoint = checkpoints[0]
-        data = torch.load(checkpoint)
+        data = torch.load(checkpoint, weights_only=True)
         for name, state_dict in data.items():
             if name != 'model' and name in self.components.keys():
                 if components is None or name in components:
