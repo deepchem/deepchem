@@ -833,6 +833,44 @@ def test_to_csv():
         dataset.to_csv(csv_path)
 
 
+@pytest.mark.parametrize("n_tasks", [1, 3])
+def test_numpy_dataset_empty_unlabelled(n_tasks):
+    """Test construction of an empty dataset without labels."""
+    X = np.empty((0, 5))
+    dataset = dc.data.NumpyDataset(X=X, n_tasks=n_tasks)
+
+    assert len(dataset) == 0
+    assert dataset.X.shape == (0, 5)
+    assert dataset.y.shape == (0, n_tasks)
+    assert dataset.w.shape == (0, 1)
+    assert dataset.ids.shape == (0,)
+
+
+def test_numpy_dataset_empty_list():
+    """Test construction from an empty feature list."""
+    dataset = dc.data.NumpyDataset(X=[])
+
+    assert len(dataset) == 0
+    assert dataset.X.shape == (0,)
+    assert dataset.y.shape == (0, 1)
+    assert dataset.w.shape == (0, 1)
+    assert dataset.ids.shape == (0,)
+
+
+def test_numpy_dataset_empty_labelled():
+    """Test construction of an empty dataset with explicit labels."""
+    X = np.empty((0, 5))
+    y = np.empty((0, 3))
+
+    dataset = dc.data.NumpyDataset(X=X, y=y)
+
+    assert len(dataset) == 0
+    assert dataset.X.shape == (0, 5)
+    assert dataset.y.shape == (0, 3)
+    assert dataset.w.shape == (0, 1)
+    assert dataset.ids.shape == (0,)
+
+
 def test_to_str():
     """Tests to string representation of Dataset."""
     dataset = dc.data.NumpyDataset(X=np.random.rand(5, 3),
