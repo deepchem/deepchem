@@ -35,7 +35,8 @@ def threshold_predictions(y: np.ndarray,
     if n_classes != 2 or threshold is None:
         return np.argmax(y, axis=1)
     else:
-        return np.where(y[:, 1] >= threshold, np.ones(N), np.zeros(N))
+        return np.where(y[:, 1] >= threshold, np.ones(N, dtype=int),
+                        np.zeros(N, dtype=int))
 
 
 def normalize_weight_shape(w: Optional[np.ndarray], n_samples: int,
