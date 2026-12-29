@@ -285,9 +285,10 @@ def test_progressivemultitask_reload():
 @pytest.mark.parametrize(
     "activation_fns, expected",
     [
-        (['relu', 'tanh'], [torch.nn.functional.relu, torch.nn.functional.tanh]),
-        ([torch.nn.functional.relu, torch.nn.functional.tanh],
-         [torch.nn.functional.relu, torch.nn.functional.tanh]),
+        (['relu', 'tanh'], [torch.nn.functional.relu, torch.nn.functional.tanh
+                           ]),
+        ([torch.nn.functional.relu, torch.nn.functional.tanh
+         ], [torch.nn.functional.relu, torch.nn.functional.tanh]),
         (torch.nn.functional.tanh,
          [torch.nn.functional.tanh, torch.nn.functional.tanh]),
         ('tanh', [torch.nn.functional.tanh, torch.nn.functional.tanh]),
