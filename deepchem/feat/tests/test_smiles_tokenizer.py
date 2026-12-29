@@ -12,6 +12,29 @@ except:
     has_transformers = False
 
 
+@pytest.mark.skipif(not has_transformers,
+                    reason="transformers is not installed")
+@pytest.mark.torch
+def test_vocab_without_unused_tokens(tmp_path):
+    vocab_path = tmp_path / "vocab.txt"
+    vocab_path.write_text("[PAD]\n[UNK]\n[CLS]\n[SEP]\n[MASK]\nC\nO\nN\n")
+
+    with pytest.raises(ValueError, match=r"\[unusedN\]"):
+        SmilesTokenizer(str(vocab_path))
+
+
+@pytest.mark.skipif(not has_transformers,
+                    reason="transformers is not installed")
+@pytest.mark.torch
+def test_vocab_with_unused_tokens(tmp_path):
+    vocab_path = tmp_path / "vocab.txt"
+    vocab_path.write_text(
+        "[PAD]\n[UNK]\n[CLS]\n[SEP]\n[MASK]\n[unused0]\nC\n[unused1]\nO\nN\n")
+
+    tokenizer = SmilesTokenizer(str(vocab_path))
+    assert tokenizer.highest_unused_index == 7
+
+
 class TestSmilesTokenizer(TestCase):
     """Tests the SmilesTokenizer to load the USPTO vocab file and a ChemBERTa Masked LM model with pre-trained weights.."""
 
