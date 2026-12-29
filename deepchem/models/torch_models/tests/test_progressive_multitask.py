@@ -275,3 +275,35 @@ def test_progressivemultitask_reload():
     reloaded_preds = reloaded_model.predict_on_batch(X_new)
 
     assert np.all(orig_preds == reloaded_preds), "Predictions are not the same"
+
+
+@pytest.mark.torch
+@pytest.mark.parametrize(
+    "model_cls",
+    [ProgressiveMultitaskRegressor, ProgressiveMultitaskClassifier],
+)
+@pytest.mark.parametrize(
+    "activation_fns, expected",
+    [
+        (['relu', 'tanh'], [torch.nn.functional.relu, torch.nn.functional.tanh]),
+        ([torch.nn.functional.relu, torch.nn.functional.tanh],
+         [torch.nn.functional.relu, torch.nn.functional.tanh]),
+        (torch.nn.functional.tanh,
+         [torch.nn.functional.tanh, torch.nn.functional.tanh]),
+        ('tanh', [torch.nn.functional.tanh, torch.nn.functional.tanh]),
+    ],
+)
+def test_progressivemultitask_activation_fns(model_cls, activation_fns,
+                                             expected):
+    """Test that wrappers preserve string, callable, and per-layer activation_fns."""
+    model = model_cls(
+        n_tasks=2,
+        n_features=4,
+        layer_sizes=[8, 8],
+        activation_fns=activation_fns,
+        dropouts=0.0,
+    )
+    assert list(model.model.activation_fns) == expected
+    x = np.random.rand(3, 4).astype(np.float32)
+    out = model.predict_on_batch(x)
+    assert out.shape[0] == 3

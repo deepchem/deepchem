@@ -603,12 +603,6 @@ class ProgressiveMultitaskRegressor(ProgressiveMultitaskModel):
             same value is used for every layer.
         """
 
-        if not isinstance(activation_fns, str):
-            logger.warning(
-                "Activation function should be a string matching an attribute in torch.nn.functional corresponding to an activation function. Using 'relu' as default."
-            )
-            activation_fns = 'relu'
-
         super().__init__(n_tasks=n_tasks,
                          n_features=n_features,
                          layer_sizes=layer_sizes,
@@ -691,12 +685,6 @@ class ProgressiveMultitaskClassifier(ProgressiveMultitaskModel):
             len(layer_sizes).  Alternatively this may be a single value instead of a list, in which case the
             same value is used for every layer.
         """
-
-        if not isinstance(activation_fns, str):
-            logger.warning(
-                "Activation function should be a string matching an attribute in torch.nn.functional corresponding to an activation function. Using 'relu' as default."
-            )
-            activation_fns = 'relu'
 
         super().__init__(n_tasks=n_tasks,
                          n_features=n_features,
