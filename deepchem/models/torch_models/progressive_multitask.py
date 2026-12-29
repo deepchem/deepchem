@@ -598,9 +598,9 @@ class ProgressiveMultitaskRegressor(ProgressiveMultitaskModel):
             the dropout probablity to use for each layer.  The length of this list should equal len(layer_sizes).
             Alternatively this may be a single value instead of a list, in which case the same value is used for every layer.
         activation_fns: list or object
-            the Tensorflow activation function to apply to each layer.  The length of this list should equal
-            len(layer_sizes).  Alternatively this may be a single value instead of a list, in which case the
-            same value is used for every layer.
+            the PyTorch activation function (callable or string name in torch.nn.functional) to apply to each layer.
+            The length of this list should equal len(layer_sizes).  Alternatively this may be a single value instead
+            of a list, in which case the same value is used for every layer.
         """
 
         super().__init__(n_tasks=n_tasks,
@@ -681,9 +681,9 @@ class ProgressiveMultitaskClassifier(ProgressiveMultitaskModel):
             the dropout probablity to use for each layer.  The length of this list should equal len(layer_sizes).
             Alternatively this may be a single value instead of a list, in which case the same value is used for every layer.
         activation_fns: list or object
-            the Tensorflow activation function to apply to each layer.  The length of this list should equal
-            len(layer_sizes).  Alternatively this may be a single value instead of a list, in which case the
-            same value is used for every layer.
+            the PyTorch activation function (callable or string name in torch.nn.functional) to apply to each layer.
+            The length of this list should equal len(layer_sizes).  Alternatively this may be a single value instead
+            of a list, in which case the same value is used for every layer.
         """
 
         super().__init__(n_tasks=n_tasks,
