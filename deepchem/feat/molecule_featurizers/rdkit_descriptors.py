@@ -157,7 +157,7 @@ class RDKitDescriptors(MolecularFeaturizer):
             features.append(feature)
 
         np_features = np.asarray(features)
-        if self.labels_only:
+        if self.labels_only and not self.is_normalized:
             np.putmask(np_features, np_features != 0, 1)
         return np_features
 
