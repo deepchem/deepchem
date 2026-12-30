@@ -117,3 +117,25 @@ class TestRDKitDescriptors(unittest.TestCase):
         features = featurizer.featurize(smiles)[0]
         assert len(features) == len(descriptors)
         assert (features == [0, 0, 1]).all()
+
+
+    def test_normalized_takes_precedence_over_labels_only(self):
+        """
+        Test that normalization takes precedence over labels_only.
+        """
+        normalized_featurizer = RDKitDescriptors(
+            descriptors=['ExactMolWt'],
+            is_normalized=True,
+            labels_only=False
+        )
+
+        combined_featurizer = RDKitDescriptors(
+            descriptors=['ExactMolWt'],
+            is_normalized=True,
+            labels_only=True
+        )
+
+        normalized = normalized_featurizer.featurize(self.smiles)
+        combined = combined_featurizer.featurize(self.smiles)
+
+        np.testing.assert_allclose(normalized, combined)
