@@ -80,3 +80,29 @@ def test_power_y_transformer():
 
     # Check that untransform does the right thing.
     np.testing.assert_allclose(power_transformer.untransform(y_t).flatten(), y)
+
+
+def test_power_X_transformer_multitask_y():
+    """Transforming only X should work with multitask labels."""
+    X = np.random.rand(10, 2)
+    y = np.random.rand(10, 3)
+    dataset = dc.data.NumpyDataset(X, y)
+    transformer = dc.trans.PowerTransformer(transform_X=True, powers=[1, 2])
+    transformed = transformer.transform(dataset)
+
+    np.testing.assert_allclose(transformed.X, np.hstack((X, X**2)))
+    np.testing.assert_allclose(transformed.y, y)
+
+
+def test_power_X_and_y_transformer():
+    """Transforming y should not discard the transformed X."""
+    X = np.random.rand(10, 2)
+    y = np.random.rand(10, 1)
+    dataset = dc.data.NumpyDataset(X, y)
+    transformer = dc.trans.PowerTransformer(transform_X=True,
+                                            transform_y=True,
+                                            powers=[1, 2])
+    transformed = transformer.transform(dataset)
+
+    np.testing.assert_allclose(transformed.X, np.hstack((X, X**2)))
+    np.testing.assert_allclose(transformed.y, np.hstack((y, y**2)))
