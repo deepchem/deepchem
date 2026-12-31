@@ -429,6 +429,12 @@ class DMPNNFeaturizer(MolecularFeaturizer):
         self.is_adding_hs = is_adding_hs
         super().__init__(use_original_atom_ranks)
 
+    def __str__(self) -> str:
+        name = super().__str__()
+        if self.features_generators:
+            name += '_features_generators_' + '_'.join(self.features_generators)
+        return name
+
     def _construct_bond_index(self, datapoint: RDKitMol) -> np.ndarray:
         """
         Construct edge (bond) index

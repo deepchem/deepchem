@@ -1,3 +1,4 @@
+import deepchem as dc
 """
 Test for DMPNN Featurizer class.
 """
@@ -213,3 +214,10 @@ def test_featurizer_single_atom(test_parameters):
             # the atom order for 'C' is same in case of canonical and original ordering
             assert (
                 graph_feat[2].edge_index == edge_index_orignal_order[2]).all()
+
+
+def test_str_includes_features_generators():
+    first = dc.feat.DMPNNFeaturizer(features_generators=['morgan'])
+    second = dc.feat.DMPNNFeaturizer(
+        features_generators=['rdkit_desc_normalized'])
+    assert str(first) != str(second)
