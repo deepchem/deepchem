@@ -3,6 +3,7 @@ import unittest
 import numpy as np
 import pandas as pd
 import deepchem as dc
+from rdkit import Chem
 from deepchem.feat import MolGraphConvFeaturizer
 from deepchem.feat import PagtnMolGraphFeaturizer
 
@@ -58,6 +59,40 @@ class TestMolGraphConvFeaturizer(unittest.TestCase):
         assert graph_feat[1].num_nodes == 22
         assert graph_feat[1].num_node_features == 32
         assert graph_feat[1].num_edges == 44
+
+    def test_chirality_features_distinguish_enantiomers(self):
+        smiles = ["C[C@H](O)Cl", "C[C@@H](O)Cl"]
+        molecules = [Chem.MolFromSmiles(s) for s in smiles]
+        chiral_centers = [
+            Chem.FindMolChiralCenters(mol, includeUnassigned=True)
+            for mol in molecules
+        ]
+        self.assertEqual([len(centers) for centers in chiral_centers], [1, 1])
+        self.assertEqual({centers[0][1] for centers in chiral_centers}, {"R", "S"})
+        center_indices = [centers[0][0] for centers in chiral_centers]
+        self.assertEqual(center_indices[0], center_indices[1])
+
+        graph_features = MolGraphConvFeaturizer().featurize(molecules)
+        chiral_graph_features = MolGraphConvFeaturizer(
+            use_chirality=True).featurize(molecules)
+
+        for graph, chiral_graph in zip(graph_features, chiral_graph_features):
+            self.assertEqual(graph.num_node_features, 30)
+            self.assertEqual(chiral_graph.num_node_features, 32)
+            np.testing.assert_array_equal(graph.node_features,
+                                          chiral_graph.node_features[:, :30])
+
+        np.testing.assert_array_equal(graph_features[0].node_features,
+                                      graph_features[1].node_features)
+        self.assertFalse(
+            np.array_equal(chiral_graph_features[0].node_features,
+                           chiral_graph_features[1].node_features))
+        first_chirality = chiral_graph_features[0].node_features[
+            center_indices[0], -2:]
+        second_chirality = chiral_graph_features[1].node_features[
+            center_indices[1], -2:]
+        self.assertEqual({tuple(first_chirality), tuple(second_chirality)},
+                         {(1.0, 0.0), (0.0, 1.0)})
 
     def test_featurizer_with_use_partial_charge(self):
         smiles = ["C1=CC=CN=C1", "O=C(NCc1cc(OC)c(O)cc1)CCCC/C=C/C(C)C"]
