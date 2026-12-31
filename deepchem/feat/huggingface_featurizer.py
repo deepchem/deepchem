@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING
+from typing import Any, Dict, TYPE_CHECKING
 from deepchem.feat.base_classes import Featurizer
 
 if TYPE_CHECKING:
@@ -25,7 +25,7 @@ class HuggingFaceFeaturizer(Featurizer):
     def __init__(
         self,
         tokenizer: 'transformers.tokenization_utils_fast.PreTrainedTokenizerFast'
-    ):
+    ) -> None:
         """Initializes a tokenizer wrapper
 
         Parameters
@@ -35,6 +35,6 @@ class HuggingFaceFeaturizer(Featurizer):
         """
         self.tokenizer = tokenizer
 
-    def _featurize(self, datapoint):
+    def _featurize(self, datapoint: Any, **kwargs: Any) -> Dict[str, Any]:
         """Featurizes a single datapoint using the tokenizer"""
         return self.tokenizer(datapoint).data
