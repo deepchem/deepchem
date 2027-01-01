@@ -1,8 +1,8 @@
-import deepchem as dc
+
 """
 Test for DMPNN Featurizer class.
 """
-
+import deepchem as dc
 from deepchem.feat.molecule_featurizers.dmpnn_featurizer import DMPNNFeaturizer, GraphConvConstants
 import numpy as np
 import pytest
