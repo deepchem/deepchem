@@ -601,6 +601,25 @@ class TestSplitter(unittest.TestCase):
         assert len(valid_data) == 1
         assert len(test_data) == 1
 
+    def test_fingerprint_split_empty_train(self):
+        """
+        Test FingerprintSplitter when the training set is empty.
+        """
+        smiles = ['C', 'CC', 'CCC', 'CCCC', 'CCCCC', 'CCCCCC']
+        dataset = dc.data.NumpyDataset(np.zeros((len(smiles), 2)),
+                                       np.ones(len(smiles)),
+                                       ids=smiles)
+        splitter = dc.splits.FingerprintSplitter()
+        # frac_train=0.0, and int(0.1 * 6) == 0 on a small dataset
+        for frac_train, frac_valid, frac_test in [(0.0, 0.5, 0.5),
+                                                  (0.1, 0.1, 0.8)]:
+            train, valid, test = splitter.split(dataset,
+                                                frac_train=frac_train,
+                                                frac_valid=frac_valid,
+                                                frac_test=frac_test)
+            assert len(train) == 0
+            assert sorted(list(valid) + list(test)) == list(range(len(smiles)))
+
     def test_fingerprint_k_fold_split(self):
         """
         Test FingerprintSplitter.k_fold_split.

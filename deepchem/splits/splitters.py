@@ -1435,6 +1435,12 @@ def _split_fingerprints(fps: List, size1: int,
     assert len(fps) == size1 + size2
     from rdkit import DataStructs
 
+    # Return identity if no tuple to split to
+    if size1 == 0:
+        return ([], list(range(len(fps))))
+    if size2 == 0:
+        return ((list(range(len(fps)))), [])
+
     # Begin by assigning the first molecule to the first group.
 
     fp_in_group = [[fps[0]], []]
@@ -1445,10 +1451,6 @@ def _split_fingerprints(fps: List, size1: int,
         DataStructs.BulkTanimotoSimilarity(fps[0], remaining_fp),
         [0] * len(remaining_fp)
     ]
-    # Return identity if no tuple to split to
-    if size2 == 0:
-        return ((list(range(len(fps)))), [])
-
     while len(remaining_fp) > 0:
         # Decide which group to assign a molecule to.
 
