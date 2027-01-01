@@ -49,6 +49,36 @@ def test_power_X_transformer():
     np.testing.assert_allclose(np.power(X, 0.5), X_t[:, 4:])
 
 
+def test_power_X_transformer_multitask_y():
+    """X-only transform should not validate or change multitask y."""
+    X = np.random.rand(10, 5)
+    y = np.random.rand(10, 3)
+    w = np.ones((10, 3))
+    ids = np.arange(10)
+    transformer = dc.trans.PowerTransformer(transform_X=True, powers=[1, 2])
+    X_t, y_t, w_t, ids_t = transformer.transform_array(X, y, w, ids)
+    assert X_t.shape == (10, 10)
+    np.testing.assert_allclose(y_t, y)
+    np.testing.assert_allclose(X_t[:, :5], X)
+    np.testing.assert_allclose(X_t[:, 5:], np.power(X, 2))
+
+
+def test_power_X_and_y_transformer():
+    """Transforming X and y should keep the expanded X features."""
+    X = np.random.rand(10, 5)
+    y = np.random.rand(10)
+    w = np.ones((10, 1))
+    ids = np.arange(10)
+    transformer = dc.trans.PowerTransformer(transform_X=True,
+                                           transform_y=True,
+                                           powers=[1, 2])
+    X_t, y_t, w_t, ids_t = transformer.transform_array(X, y, w, ids)
+    assert X_t.shape == (10, 10)
+    assert y_t.shape == (10, 2)
+    np.testing.assert_allclose(X_t[:, :5], X)
+    np.testing.assert_allclose(X_t[:, 5:], np.power(X, 2))
+
+
 def test_power_y_transformer():
     """Test Power transformer on Gaussian normal dataset."""
     N = 10
