@@ -2,7 +2,7 @@ import torch
 import numpy as np
 from deepchem.models.torch_models.torch_model import TorchModel
 from deepchem.models.torch_models.layers import CNNModule
-from deepchem.models.losses import L2Loss
+from deepchem.models.losses import L2Loss, SoftmaxCrossEntropy
 from deepchem.metrics import to_one_hot
 
 from typing import List, Union, Callable, Optional
@@ -157,24 +157,21 @@ class CNN(TorchModel):
         else:
             regularization_loss = None
 
-        loss: Union[L2Loss, LossFn]
+        loss: Union[L2Loss, SoftmaxCrossEntropy, LossFn]
 
-        if uncertainty:
+        if self.mode == 'classification':
+            loss = SoftmaxCrossEntropy()
+            output_types = ['prediction', 'loss']
+        elif uncertainty:
 
             def loss(outputs, labels, weights):
                 diff = labels[0] - outputs[0]
                 return torch.mean(diff**2 / torch.exp(outputs[1]) + outputs[1])
 
+            output_types = ['prediction', 'variance', 'loss', 'loss']
         else:
             loss = L2Loss()
-
-        if self.mode == 'classification':
-            output_types = ['prediction', 'loss']
-        else:
-            if uncertainty:
-                output_types = ['prediction', 'variance', 'loss', 'loss']
-            else:
-                output_types = ["prediction"]
+            output_types = ["prediction"]
 
         super(CNN, self).__init__(self.model,
                                   loss=loss,
